@@ -76,4 +76,4 @@ Changer de mode ou de camp sur la couverture recharge la page, chaque mode ayant
 
 ## Droits
 
-Les illustrations, cartes et pions appartiennent à Compass Games. Projet à usage personnel : ne pas le mettre en ligne publiquement.
+Les illustrations, cartes et pions appartiennent à Compass Games. Projet personnel, versionné ici pour la sauvegarde.
