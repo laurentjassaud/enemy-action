@@ -20,7 +20,11 @@ const coches = ref([...(r.value.R || [])])
       <div class="acts"><button class="pri" @click="act.evenementApplique()">Événement appliqué</button><button @click="act.passerCommande()">Impossible → commande suivante</button></div>
     </template>
 
-    <template v-else-if="c.k === 'dep' && !R.length">
+    <template v-else>
+    <b>{{ gs.cmdTxt(c) }}</b>
+    <p>La table joue cette commande : cliquez « Étape suivante ».</p>
+    <details><summary>Jouer cette commande à la main</summary>
+    <template v-if="c.k === 'dep' && !R.length">
       <b>Déployer les réserves</b>
       <p>Aucune unité de la formation en réserve. Une unité de la formation sur la carte est-elle <b>hors contact</b> (9.3) et redéployable par la méthode A ?</p>
       <div class="acts"><button class="pri" @click="act.reservesDeployees()">Oui, unité(s) redéployée(s)</button><button @click="act.passerCommande('aucune unité hors contact')">Non → commande suivante</button></div>
@@ -59,6 +63,8 @@ const coches = ref([...(r.value.R || [])])
       <b>Activation (10.0)</b> · {{ r.U.length }} unité(s) en surbrillance verte{{ proche ? ` : toutes les unités alliées à 5 hex de ${gs.short(proche)} (hex ${proche.hex}), unité allemande la plus proche de ${f.cn}` : '' }}.
       <p>La formation s’active si au moins une unité est : derrière les lignes allemandes (10.8) ; en danger d’encerclement sans être encerclée ni dans un hex à PV ; hors contact (9.3) ; dispersée ; ou éligible à un marqueur IP (ravitaillée, hors bourg, ville ou IP){{ PH.day >= 19 ? ' ; ou proche d’une unité/pile allemande face à laquelle les Alliés proches ont au moins 2 contre 1' : '' }}.</p>
       <div class="acts"><button class="pri" @click="act.activer()">Critère rempli : activer</button><button @click="act.passerCommande('aucun critère d’activation')">Aucun critère → commande suivante</button></div>
+    </template>
+    </details>
     </template>
   </div>
 </template>

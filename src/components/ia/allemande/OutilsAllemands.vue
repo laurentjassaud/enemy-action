@@ -14,7 +14,7 @@ function choisir(e, x) { if (x.q) choisirPion(e, x.q, IMGS[x.img]) }
 <template>
   <div class="dice"><label>Défense allemande : hex attaqué <input v-model="hex" size="5" placeholder="0812" inputmode="numeric"></label><button @click="act.defense(hex)">Tirer la carte allemande</button></div>
   <h3>Réserve de marqueurs</h3>
-  <p class="sub">Cliquez un marqueur, puis un hex de la carte ; glissez un marqueur de la carte sur la zone pointillée pour le rendre.</p>
+  <p class="sub">Cliquez un marqueur, puis un hex de la carte ; l’IA en tient compte. Glissez un marqueur de la carte sur la zone pointillée pour le rendre. Clic droit sur la pastille d’une unité : retirer cet état.</p>
   <div class="pal"><img v-for="x in marqueurs" :key="x.img" :src="IMGS[x.img]" :alt="x.lbl" :title="x.lbl + (x.q ? '' : ' (épuisé)')" :class="{ vide: !x.q, choisi: x.q && glisse.depl?.id === x.q.id }" draggable="false" @click="choisir($event, x)"></div>
   <div class="drop" data-zone="pool" data-lbl="réserve de marqueurs">Rendre un marqueur ici</div>
   <h3>Dépôts de carburant (13.52)</h3>

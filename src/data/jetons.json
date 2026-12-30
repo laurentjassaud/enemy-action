@@ -1,0 +1,14 @@
+{
+"1":["CF|D-2","WB|A1 D1"],"2":["armee5|D1","avionA|G1|P"],"3":[">=3|D1","<2|A1"],"4":[">=1.5|A1 D1","<1.5|A1"],"5":[">=1.5|A1 D1","<1|A1"],
+"6":[">=2|A1 D1","<1.5|A1"],"7":[">=2|D1","<1.5|A1"],"8":[">=3|D1","<2|A1"],"9":[">=4|D1","<3|A1"],"10":[">=4|A1 D2","<4|A1 D1"],
+"11":["CF|D-1","BD|D1"],"12":["CWF|D-1","D|D1"],"13":["CWF|D-1","D|A1 D2"],"14":[">=5|D1","<3|A1"],"15":[">=5|A1 D2|P",">=3|A1 D1"],
+"16":[">=6|D2|P","genie|D1"],"17":[">=6|A-1 D2|P",">=4|D1"],"18":[">=7|A-1 D2|P",">=4|D1"],"19":[">=8|A-1 D2|P",">=4|D1"],"20":[">=8|D3","<3|A1"],
+"21":[">=9|D3|P",">=5|D1"],"22":[">=9|D3","<4|A1"],"23":[">=7|D2|P","flanc|D1"],"24":["CT|A1 D-1|P","FWB|D-1"],"25":["C|A1 D-1|P","TFW|D-1"],
+"26":["CF|D-1","BD|A1 D1"],"27":["C|A1 D-1","FWB|D-1"],"28":["CF|D-2","WB|D-1"],"29":["gros16|D1","avionA|G1|P"],"30":["gros16|D1","avionA|G1|P"],
+"31":["gros17|A-1 D1","avionA|G1|P"],"32":["gros|D1","avionA|G1|P"],"33":["eliteD|A1 D-1|P","vertD|D1"],"34":["eliteD|A1|P","vertD|D1"],"35":["eliteD|D-1|P","vertD|D1"],
+"36":["eliteA|D1","vertA|A1|P"],"37":["eliteA|D1","vertA|A1|P"],"38":["eliteA|D1","vertA|A1|P"],"39":["affaibli|A-1 D1|P","voisin|A1 D-1"],"40":["affaibli|A-1 D1|P","voisin|A1 D-1"],
+"41":["affaibli|A-1 D1|P","voisin|A1"],"42":["affaibli|A-1 D1|P","voisin|D-1"],"43":["artA|D1|P","artD|A1"],"44":["artA|D1","artD|A1|P"],"45":["artA|D1|P","artD|D-1"],
+"46":["artA|D1","artD|A1|P"],"47":["artA|D1","artD|A1|P"],"48":["artA|D1","artD|D-1|P"],"49":["flanc|D1","unhex|D-1"],"50":["flanc|D1","unhex|D-1"],
+"51":["blindeA|D1","blindeD|A1"],"52":["blindeA|D1","blindeD|A1"],"53":["interA|D1","interD|A1"],"54":["interA|D1","interD|A1"],"55":["avionA|G2","avionG|U1|P"],
+"56":["avionA|G2","avionG|U1|P"],"57":["reco|D-1|P","genie|D1"],"58":["ip|A1 D-1","affaibli|A-1 D1|P"],"59":[">1|A1 D1","<1|A2"],"60":["flanc|D1","unhex|D-1"]
+}

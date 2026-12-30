@@ -1,4 +1,7 @@
 // ======== SOLO ALLEMAND : le système allié des règles German Solo ========
+import { creerIaAlliee, ETATS_RAV } from './iaAlliee.js'
+import { remplacer } from './table.js'
+import { d10 } from '../lib/hasard.js'
 
 /** Crée le moteur du solo allemand : la table dirige l'Allié (règles German Solo). */
 export function creerSoloAllemand(table){
@@ -71,6 +74,9 @@ const armyUnits=f=>{const gs=S.filter(s=>onMap(s)&&isG(s));if(!gs.length)return 
 const xxxOK=()=>PH.xxx||PH.day>=26;
 const resSort=arr=>arr.sort((a,b)=>(P_(b).strat-P_(a).strat)||bySel(a,b));
 
+const dice=(kind,lbl,res)=>{(PH.dice=PH.dice||[]).unshift({kind,lbl,res});PH.dice.length=Math.min(PH.dice.length,6);log(`${lbl} → ${res}`)};
+const ia=creerIaAlliee(table,{log,dice,drawA,drawX,AC,tacs,inForm,short});
+
 // ---------- impulsion alliée : évaluation des commandes ----------
 const cmdTxt=c=>({sp:`Événement spécial : ${ev(c.nm)}${dr(c.d)}`,dep:'Déployer les réserves de la formation (9.1)',exp:'Accélérer les réserves du corps (9.5)',
   rp:`Affecter ${c.n} points de remplacement au corps${dr(c.d)} (17.2)`,act:'Activer les unités de la formation (10.0)',ev:`Événement : ${ev(c.nm)}${dr(c.d)}`})[c.k];
@@ -134,21 +140,22 @@ const enter=()=>{const d=PH.day,c=DATA.cal[d];
   if(PH.ph===2||PH.ph===3){const P=K.G;if(!P.hand.length&&P.deck.length&&!(SC==='5'&&d===22)){while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();log(`Main initiale tirée (${P.hand.length} cartes).`)}}
   if(PH.ph===3&&d>=21&&PH.intChk!==d){interdiction();if(PH.pend){PH.ph=2;note2(`Interdiction aérienne alliée (carte ${PH.int.n}) : défaussez une carte de valeur ${maxCV()} dans le panneau IA, puis passez à la phase de commandement.`);return true}}
   if(PH.ph===2){if(d<17){note2('Pas de phase de ravitaillement le 16 décembre : toutes les unités sont ravitaillées.');return true}
-    if(d>=21)interdiction();
+    ia.phaseRavitaillement();if(d>=21)interdiction();
     const nf=d>=20?K.G.hand.filter(n=>fuelOut(n,d).length):[];
     note2(`Phase de ravitaillement (14.2) : ravitaillement ${d>=19?'des deux camps':'des unités alliées'}, marqueurs Low Supply / Out of Supply / Isolated, barrages hors communication retirés.`
       +(d>=21?(PH.int?(PH.int.hit?` Interdiction aérienne alliée (carte ${PH.int.n}) : défaussez une carte de valeur ${maxCV()} (panneau IA).`:` Interdiction aérienne : carte ${PH.int.n}, sans effet.`):' Tirez votre main pour résoudre l’interdiction aérienne.'):'')
       +(d>=20?(nf.length?` Carburant (14.5) : carte(s) ${nf.join(', ')} sans carburant en main.`:' Aucune carte sans carburant en main.'):''));return true}
   if(PH.ph===3){PH.imp=1;startImp();return true}
-  if(PH.ph===4){table.viderTasse();renderChits();const r=verdict();PH.over=r.end?r.txt:null;
+  if(PH.ph===4){ia.synchro();ia.finDeJour();PH.cbt=null;PH.trace=[];oublier();table.viderTasse();renderChits();const r=verdict();PH.over=r.end?r.txt:null;
     note2(`Fin du ${d} : jetons remis dans la tasse, marqueurs Dispersed et Out of Fuel retirés. ${PH.vp} PV allemands. `+(r.end?`${r.txt}. ${r.rule||''}`:'Pas de décision ce jour, la partie continue.'));return true}
   return false};
-const startImp=()=>{const sd=impSide(PH.imp);PH.cb=null;S.forEach(q=>q.moved=false);undo.length=0;layout();highlight(null);
+const startImp=()=>{const sd=impSide(PH.imp);PH.cb=null;ia.nouvelleImpulsion();oublier();S.forEach(q=>q.moved=false);undo.length=0;layout();highlight(null);
   if(sd==='G'){PH.cv=0;PH.np=0;PH.ai=null;K.hide=false;renderCards();
     const sp=PH.day===16&&PH.first?' Règle 4.11 : main de 9 cartes, au moins 10 points de CV à jouer ; vos unités activées ne se déplacent pas (sauf Reinforce Battle), elles attaquent et avancent ; aucune carte en événement ni en déploiement de réserves ; pas de carte alliée pour les unités attaquées.':'';
     note2(`Impulsion ${PH.imp} (allemande) : jouez une carte (double-clic), exécutez sa commande, puis jouez-en d’autres tant que la CV totale reste sous le niveau allié (${level()}).${sp}`)}
   else{PH.ai={st:'draw'};note2(`Impulsion ${PH.imp} (alliée)${PH.last?' — dernière de la journée':''} : tirez la carte de commandement alliée dans le panneau IA.`)}};
-const next=()=>{if(PH.pend){note2('Défaussez d’abord la carte demandée dans le panneau IA alliée.');return}
+const next=()=>{if(combatEnCours()){note2('Terminez d’abord le combat en cours dans le panneau IA.');return}
+  if(PH.pend){note2('Défaussez d’abord la carte demandée dans le panneau IA alliée.');return}
   if(impSide(PH.imp)==='G'){const P=K.G;
     if(!PH.np&&P.hand.length){note2('Vous devez jouer au moins une carte pendant votre impulsion (4.IV).');return}
     if(PH.day===16&&PH.first&&PH.cv<10&&P.hand.length){note2(`Première impulsion du 16 : jouez au moins 10 points de CV (vous en êtes à ${PH.cv}).`);return}
@@ -164,14 +171,15 @@ const next=()=>{if(PH.pend){note2('Défaussez d’abord la carte demandée dans 
   log(`Impulsion alliée ${PH.imp} terminée.`);
   if(PH.last||!gLeft()){PH.last=false;PH.ai=null;PH.ph=4;enter();return}
   PH.imp++;startImp()};
-const newDay=()=>{PH.cv=0;PH.np=0;PH.ai=null;PH.last=false;PH.first=false;PH.int=null;PH.cb=null};
+const newDay=()=>{PH.cv=0;PH.np=0;PH.ai=null;PH.last=false;PH.first=false;PH.int=null;PH.cb=null;PH.cbt=null};
 // textes de la barre de phase : bouton « suivant » et intitulé de l'impulsion
 const bar=()=>{const o={};if(PH.pend){o.next='Défausse en attente';return o}
   if(PH.ph===3&&PH.imp){o.next=impSide(PH.imp)==='G'?'Fin de l’impulsion allemande':'Fin de l’impulsion alliée'}
   else if(PH.ph===2)o.next='Phase de commandement';
   if(PH.ph===3&&PH.imp)o.phase=`${PH.day} déc. 1944 · IV. Commandement · impulsion ${PH.imp} (${impSide(PH.imp)==='G'?'allemande':'alliée'})`+(impSide(PH.imp)==='G'?` · CV ${PH.cv||0}/${level()}`:'');
   return o};
-const played=n=>{if(!isG_imp())return;PH.cv=(PH.cv||0)+(CARD[n].cv||0);PH.np=(PH.np||0)+1;
+const played=n=>{if(!isG_imp())return;Object.assign(PH,{cibles:[],recul:[],ontAttaque:[]}); // nouvelle activation : attaques de nouveau permises (13.1)
+  PH.cv=(PH.cv||0)+(CARD[n].cv||0);PH.np=(PH.np||0)+1;
   const L=level();ui.dlog+=` CV ${CARD[n].cv} · total ${PH.cv}/${L}`+(PH.cv>=L?' : niveau allié atteint, terminez cette commande puis « Fin de l’impulsion allemande ».':'.');renderPhase()};
 
 // ---------- victoire (19.x, perspective allemande) ----------
@@ -195,7 +203,7 @@ const jourCalendrier=d=>{const c=DATA.cal[d];return {jour:d,
   victoire:c.vp?`Fin de journée : moins de ${c.vp[0]} PV = défaite ${c.vp[1]} · ${d===29?'au moins':'plus de'} ${c.vp[2]} PV = victoire ${c.vp[3]} (calendrier solo).`:''}};
 
 // ---------- mise en place ----------
-const setup=()=>{Object.assign(PH,{cv:0,np:0,ai:null,alog:[],first:SCN.start===16,xxx:false,last:false,dice:[],pend:null});
+const setup=()=>{Object.assign(PH,{cv:0,np:0,ai:null,alog:[],first:SCN.start===16,xxx:false,last:false,dice:[],pend:null,villes:{},ponts:{},cbt:null});oublier();
   if(SC==='5'){const X=K.X;X.deck.push(...pickRand(X.off,8));prep(K,22,{noX:true});
     const A=K.A;A.deck.splice(A.deck.indexOf(13),1);A.dis.push(13);PH.prepDay=22;
     while(K.G.hand.length<6&&K.G.deck.length)K.G.hand.push(K.G.deck.pop());
@@ -204,9 +212,32 @@ const setup=()=>{Object.assign(PH,{cv:0,np:0,ai:null,alog:[],first:SCN.start===1
     PH.log='Mise en place de Crisis at the Meuse : défaussez une carte de plus forte CV (panneau IA), puis l’Allié joue la première impulsion.'}
   else{prep(K,SCN.start);PH.prepDay=SCN.start;PH.log=`Mise en place de ${SCN.name} (solo allemand). « Phase suivante » ouvre la phase des réserves du ${SCN.start} décembre.`}};
 
-// ---------- dés ----------
-const d10=()=>1+Math.floor(Math.random()*10);
-const dice=(kind,lbl,res)=>{(PH.dice=PH.dice||[]).unshift({kind,lbl,res});PH.dice.length=Math.min(PH.dice.length,6);log(`${lbl} → ${res}`)};
+// ---------- l'IA joue son impulsion ----------
+/** Un pas regagné tient-il dans la limite d'empilement de 6 pas ? */
+const pasPossible=q=>S.reduce((t,x)=>x.loc==='map'&&x.hex===q.hex&&isA(x)?t+stepsOf(x):t,0)-stepsOf(q)+(P_(q).stn?P_(q).stn[lvOf(q)-1]:1)<=6;
+/** Commande en cours, jouée par la table ; un événement reste au joueur. */
+const jouerCommande=()=>{const ai=PH.ai,c=CARD[ai.n].sc[ai.i],f=CARD[ai.n].sf,R=ai.r.R||[];
+  if(c.k==='dep'){const n=ia.deployerReserves(R,f);return n?finish(`Réserves : ${n} unité(s) déployée(s) (9.2).`):skipCmd(R.length?'aucune position valable':'aucune unité hors contact à redéployer')}
+  if(c.k==='exp')return accelerer();
+  if(c.k==='rp'){const s=ia.synchro(),l=formUnits(f,'map').filter(q=>isRed(q)&&!ia.unite(q).sup&&pasPossible(q)&&s.ravitaille('A',q.hex)).sort((a,b)=>bySel(b,a)).slice(0,c.n);
+    return l.length>1?remplacer_(l.map(q=>q.id)):skipCmd(`${l.length} unité(s) réduite(s) ravitaillée(s), il en faut 2`)}
+  if(c.k==='act'){const w=ia.critere(ai.r.U);if(!w)return skipCmd('aucun critère d’activation');log(`Activation : ${w} (10.0).`);return startAct(ai.r.U,ai.r.g)}};
+const attendEvenement=()=>PH.ai?.st==='cmd'&&/^(sp|ev)$/.test(CARD[PH.ai.n].sc[PH.ai.i].k);
+const combatEnCours=()=>!!PH.cbt&&PH.cbt.st!=='fini';
+/** L'IA peut-elle continuer seule ? Non pendant un combat à décider, un événement à appliquer, ou une fois l'impulsion finie. */
+const peutContinuer=()=>isA_imp()&&!PH.pend&&!combatEnCours()&&!attendEvenement()&&(!PH.ai||PH.ai.st!=='done'||!!PH.ai.more);
+const pas1=()=>{const ai=PH.ai;
+  if(!ai||ai.st==='draw')startAI();else if(ai.st==='done'){ia.fermerCombat();startAI(true)}
+  else if(ai.st==='cmd')jouerCommande();else if(ai.st==='act'&&!ia.pasActivation())endAct()};
+// instantanés pour annuler une étape de l'IA (en mémoire seulement)
+const instantanes=[];
+const memoriser=()=>{instantanes.push(JSON.stringify([S,K,PH,table.C]));if(instantanes.length>40)instantanes.shift();ui.iaAnnulables=instantanes.length;undo.length=0};
+const oublier=()=>{instantanes.length=0;ui.iaAnnulables=0};
+const montrer=()=>{const l=PH.trace||[],x=l.length&&l[l.length-1].id;if(x&&S.find(q=>q.id===x)?.loc==='map')table.centrerSur(x);else if(PH.cbt)focus(PH.cbt.def.concat(PH.cbt.att).find(i=>S.find(q=>q.id===i)?.loc==='map'))};
+const accelerer=()=>{const R=unites(PH.ai.r.R),tard=K.G.deck.length<=2;for(const s of R){s.loc='res';if(!tard)s.arr=PH.day} // 9.51 : sinon déploiement immédiat
+  const n=tard?ia.deployerReserves(resSort(R).map(s=>s.id),CARD[PH.ai.n].sf):0;
+  finish(`Réserves accélérées : ${R.length} unité(s) dans la case des réserves${tard?`, ${n} déployée(s) aussitôt (9.51)`:''}.`)};
+const remplacer_=ids=>{let k=0;for(const s of unites(ids))if(lvOf(s)>0){s.lv=lvOf(s)-1;k++}finish(`Remplacements : ${k} pas regagné(s) (17.2).`)};
 
 // ---------- lecture pour le panneau (composants Vue de components/ia/alliee) ----------
 const unite=id=>S.find(q=>q.id===id);
@@ -218,7 +249,7 @@ const ligne=s=>({num:P_(s).sel?two(selOf(s)):null,nom:short(s),detail:lieu(s)+(P
 const commandes=n=>{const ai=PH.ai,me=!!ai&&ai.n===n;return CARD[n].sc.map((c,i)=>({txt:cmdTxt(c),pourquoi:me&&ai.skip[i]||'',
   etat:!me?'':ai.skip[i]?'skip':i!==ai.i?'':ai.st==='cmd'?'cur':(ai.st==='act'||(ai.st==='done'&&!ai.none))?'done':''}))};
 /** Pions en surbrillance sur la carte. */
-const actifs=()=>{const ai=PH.ai;if(!ai)return [];if(ai.st==='act')return ai.A.u;if(ai.st!=='cmd'||!ai.r)return [];
+const actifs=()=>{if(PH.cbt)return [...PH.cbt.att,...PH.cbt.def];const ai=PH.ai;if(!ai)return [];if(ai.st==='act')return ai.A.u;if(ai.st!=='cmd'||!ai.r)return [];
   return [...(ai.r.U||[]),...(CARD[ai.n].sc[ai.i].k==='rp'?ai.r.R||[]:[])]};
 /** Résumé de l'impulsion alliée pour la barre de phase (null hors impulsion alliée). */
 const description=()=>{const ai=PH.ai;if(!PH.day||!isA_imp()||!ai||!ai.n)return null;let t;
@@ -231,6 +262,12 @@ const etat=()=>`cmd ${K.A.deck.length} · déf. ${K.A.dis.length} · Action ${K.
 const xxxAuxHexesFixes=R=>R.length>0&&R.every(s=>P_(s).fm.co==='XXX')&&!S.some(s=>onMap(s)&&isA(s)&&P_(s).fm.co==='XXX');
 const estStrategique=s=>!!P_(s).strat;
 const estAttaque=c=>/Attaque|Offensive/.test(c.ti);
+/** Tactiques allemandes jouables ce jour, une entrée par carte de la main ; une carte d'armée laisse le choix (13.32). */
+const JOKER=['Airpower','Artillery','Assault Coordination','Combat Engineers','Fixed Artillery','Infantry Infiltration','Panzer Battalion','Press the Attack','Reinforce Battle'];
+const tactiquesG=()=>K.G.hand.map(n=>({n,cv:CARD[n].cv||0,l:/^(army|all)$/.test(CARD[n].act.t)?JOKER:(CARD[n].as?.tac||[]).filter(x=>inD(x.d,PH.day)).map(x=>x.nm)})).filter(x=>x.l.length);
+const reserveMarqueurs=()=>DATA.pool.map(x=>({...x,q:S.find(s=>s.loc==='pool'&&P_(s).img===x.img)})).filter(x=>S.some(s=>P_(s).img===x.img));
+/** État d'un pion pour ses pastilles et son menu ; null hors unité. */
+const etatDe=s=>P_(s).mk||!P_(s).fm?.sd?null:{sd:P_(s).fm.sd,disp:!!s.disp,oof:!!s.oof,sup:s.sup||0};
 const defaussables=()=>K.G.hand.filter(n=>CARD[n].cv===maxCV());
 
 // ---------- actions du panneau ----------
@@ -249,19 +286,28 @@ const actions={
   placerXXX(){let k=0;for(const s of unites(PH.ai.r.R)){const m=pname(s).match(/– ([^ ]+) \(/),hx=m&&DATA.xxxh[m[1]];
       if(hx){Object.assign(s,{loc:'map',hex:hx,dx:0,dy:0,moved:false,o:Math.max(...S.map(q=>q.o))+1});k++}}
     finish(`XXX Corps : ${k} unité(s) placée(s) aux hexes fixes (9.61).`)},
-  accelererReserves(){const R=unites(PH.ai.r.R);for(const s of R){s.loc='res';if(K.G.deck.length>2)s.arr=PH.day} // 9.51 : sinon déploiement immédiat
-    finish(`Réserves accélérées : ${R.length} unité(s) dans la case des réserves${K.G.deck.length<=2?', à déployer aussitôt (9.51)':''}.`)},
+  accelererReserves(){accelerer()},
   /** @param {string[]} ids unités cochées, qui regagnent un pas */
-  remplacements(ids){let k=0;for(const s of unites(ids))if(lvOf(s)>0){s.lv=lvOf(s)-1;k++}finish(`Remplacements : ${k} pas regagné(s) (17.2).`)},
+  remplacements(ids){remplacer_(ids)},
   // activation et cartes Action
   activer(){const r=PH.ai.r;startAct(r.U,r.g)},
-  derriereLesLignes(id){const A=PH.ai.A;A.beh[id]=!A.beh[id];if(A.beh[id])A.did[id]=1;else delete A.did[id]},
-  disperser(id){const A=PH.ai.A;A.disp[id]=!A.disp[id]},
-  etape(n){PH.ai.A.stage=n},
-  choisirCarteAction(i){PH.ai.A.ci=i},
-  agit(id){const A=PH.ai.A;A.did[id]=1;log(`${short(unite(id))} agit (carte Action ${two(A.cs[A.ci])}).`)},
-  nonConcernee(id){const A=PH.ai.A,k=A.ci+':'+id;A.no[k]=!A.no[k]},
-  finActivation(){endAct()},
+  // l'IA joue seule
+  /** Une étape : tirage, commande, action d'une unité. */
+  continuer(){if(!peutContinuer())return;memoriser();pas1();montrer()},
+  /** Toutes les étapes, jusqu'à la fin de l'impulsion ou à une décision du joueur. */
+  toutJouer(){if(!peutContinuer())return;memoriser();for(let i=0;i<400&&peutContinuer();i++)pas1();montrer()},
+  /** Revient avant la dernière étape de l'IA ou le dernier choix de combat. */
+  annulerEtape(){const x=instantanes.pop();if(!x)return;const [s,k,ph,c]=JSON.parse(x);remplacer(S,s);remplacer(K,k);remplacer(PH,ph);remplacer(table.C,c);undo.length=0;ui.iaAnnulables=instantanes.length},
+  // combats
+  defendre(x){memoriser();ia.lancerAttaqueAlliee(x);montrer()},
+  perdrePas(id){memoriser();ia.allemandPerdPas(id)},
+  reculer(hex){memoriser();ia.allemandRecule(hex)},
+  disperserAttaquants(){memoriser();ia.allemandDisperse()},
+  attaquer(x){memoriser();ia.declarerAttaque(x)},
+  tirerEnPlus(k){memoriser();ia.tirerEnPlus(k)},
+  finirCombat(){ia.fermerCombat()},
+  /** État d'un pion, changé à la main : dispersé, sans carburant, ravitaillement. */
+  etatPion(id,k,v){const s=unite(id);s[k]=v;log(`${short(s)} : ${k==='disp'?(v?'dispersée':'n’est plus dispersée'):k==='oof'?(v?'sans carburant':'a du carburant'):ETATS_RAV[v]}.`)},
   // combats et tests aux dés
   /** @param {'att'|'def'} mode attaque ou défense alliée */
   carteCombat(mode){combatDraw(mode)},
@@ -275,4 +321,5 @@ const actions={
 };
 return {init,prep,lim,setup,enter,next,newDay,bar,played,verdict:verd,jourCalendrier,hd,armyUnits,check,
   actifs,description,etat,centrer:focus,actions,
-  AC,unite,unites,ligne,short,two,cmdTxt,commandes,niveau:level,maxCV,defaussables,xxxOK,xxxAuxHexesFixes,estStrategique,estAttaque,candidatsAction:actCands}}
+  AC,unite,unites,ligne,short,two,cmdTxt,commandes,niveau:level,maxCV,defaussables,xxxOK,xxxAuxHexesFixes,estStrategique,estAttaque,candidatsAction:actCands,
+  peutContinuer,combatEnCours,attendEvenement,optionsG:ia.optionsG,attaquables:ia.attaquables,tactiquesG,reserveMarqueurs,etatDe,ia}}

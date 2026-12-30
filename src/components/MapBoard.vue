@@ -16,18 +16,44 @@ const act = ref(null)          // geste en cours : pan, pinch, pion, carte joué
 const ptrs = new Map()
 
 const tailleDe = s => { const b = t.byId[s.id]; return b.mk === 2 ? 44 : b.mk ? 60 : 80 }
-/** Position de chaque pion : les pions d'un même hex s'empilent avec un léger décalage. */
+/** Décalage d'un pion depuis le centre de l'hex ; un pont détruit est poussé vers son pont pour que sa flèche dépasse de la pile. */
+const decalage = s => {
+  if (!t.estPontDetruit(s.id)) return [s.dx, s.dy]
+  const d = t.rotationDe(s), r = d * Math.PI / 180, e = d % 90 ? 38 : d ? 26 : 0   // en diagonale, le coin de l'unité cache davantage
+  return [Math.sin(r) * e, -Math.cos(r) * e]
+}
+/** Position de chaque pion : les pions d'un même hex s'empilent avec un léger décalage, les ponts détruits toujours dessous. */
 const positions = computed(() => {
   const groupes = {}, out = {}
   for (const s of [...p.S].sort((a, b) => a.o - b.o)) if (s.loc === 'map') (groupes[s.hex] = groupes[s.hex] || []).push(s)
   for (const [h, arr] of Object.entries(groupes)) {
     const [cx, cy] = t.center(h)
-    arr.forEach((s, i) => { const sz = tailleDe(s); out[s.id] = { left: cx + s.dx - sz / 2 + i * 7, top: cy + s.dy - sz / 2 - i * 7, z: 10 + i } })
+    let i = 0
+    for (const s of arr) {
+      const sz = tailleDe(s), [dx, dy] = decalage(s), bas = t.estPontDetruit(s.id), n = bas ? 0 : i++
+      out[s.id] = { left: cx + dx - sz / 2 + n * 7, top: cy + dy - sz / 2 - n * 7, z: bas ? 5 : 10 + n }
+    }
   }
   return out
 })
 const pions = computed(() => p.S.filter(s => s.loc === 'map'))
-const styleDe = s => {
+/** Pastilles d'état (dispersion, ravitaillement, carburant) au coin des unités, en solo. */
+const pastilles = computed(() => {
+  if (!t.GS.etatDe) return []
+  const out = []
+  for (const s of pions.value) {
+    const e = t.GS.etatDe(s); if (!e) continue
+    const n = e.sd === 'A' ? 'Allied' : 'German', l = [e.disp && ['disp', `Dispursed_${n}.png`, 'Dispersée'], e.oof && ['oof', 'Out_Of_Fuel.png', 'Sans carburant'],
+      e.sup && ['sup', `${['', 'Low_Supply', 'Out_Of_Supply', 'Isolated'][e.sup]}_${n}.png`, ['', 'Ravitaillement faible', 'Non ravitaillée', 'Isolée'][e.sup]]].filter(Boolean)
+    l.forEach(([k, img, lbl], i) => out.push({ id: s.id, k, img, lbl, i, s }))
+  }
+  return out
+})
+const stylePastille = b => { const q = positions.value[b.s.id]; return { left: q.left - 12 + b.i * 32 + 'px', top: q.top + 56 + 'px', zIndex: q.z } }
+/** Derniers déplacements de l'IA, tracés sur la carte. */
+const traces = computed(() => (t.SOLO && p.PH.trace || []).filter(x => x.l.length > 1).map(x => x.l.map(h => t.center(h).join()).join(' ')))
+const styleDe = s => { const r = t.rotationDe(s); return r ? { ...placeDe(s), transform: `rotate(${r}deg)` } : placeDe(s) }
+const placeDe = s => {
   const a = act.value
   if (a && a.type === 'piece' && a.go && a.s === s) return { left: a.x + 'px', top: a.y + 'px', zIndex: 999 }
   const q = positions.value[s.id]; return q ? { left: q.left + 'px', top: q.top + 'px', zIndex: q.z } : {}
@@ -88,19 +114,20 @@ function haut(e) {
   if (a.type !== 'piece' || !a.go) return
   const dz = document.elementFromPoint(e.clientX, e.clientY), zone = dz && dz.closest('[data-zone]')
   if (zone) { t.versZone(a.s.id, zone.dataset.zone, zone.dataset.lbl || zone.dataset.zone); return }
-  const sz = tailleDe(a.s), vers = t.hexAt(a.x + sz / 2 - a.s.dx, a.y + sz / 2 - a.s.dy)
+  const sz = tailleDe(a.s), vers = t.estPontDetruit(a.s.id) ? hexSous(e.clientX, e.clientY) : t.hexAt(a.x + sz / 2 - a.s.dx, a.y + sz / 2 - a.s.dy)
   if (vers && vers !== a.from) t.deplacer(a.s.id, vers)
+  if (vers) t.viserPont(a.s.id, ...cam.toWorld(e.clientX, e.clientY))
 }
 function molette(e) { cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY) }
 /** Dépose dans l'hex cliqué le pion choisi hors de la carte. */
 function placerChoix(e) {
   const h = hexSous(e.clientX, e.clientY); if (!h || !glisse.depl) return
-  const { id } = glisse.depl; annulerChoix(); t.deployer(id, h)
+  const { id } = glisse.depl; annulerChoix(); t.deployer(id, h); t.viserPont(id, ...cam.toWorld(e.clientX, e.clientY))
 }
 const nomChoisi = computed(() => { const s = glisse.depl && p.S.find(q => q.id === glisse.depl.id); return s ? t.pname(s) : '' })
 watch(() => glisse.depl && p.S.find(q => q.id === glisse.depl.id)?.loc !== glisse.depl.loc, parti => { if (parti) annulerChoix() })
 
-// clic droit : perte d'un pas ; pour une unité qui vient de sortir de la réserve, un menu
+// clic droit : perte d'un pas ; pont détruit, flèche vers le pont suivant ; pour une unité qui vient de sortir de la réserve, un menu
 const menuPion = ref(null)
 /** Unité visée : le pion lui-même ou, sous un marqueur, l'unité du dessus de la pile. */
 const uniteVisee = id => {
@@ -110,8 +137,10 @@ const uniteVisee = id => {
 }
 function menu(e) {
   if (glisse.depl) { e.preventDefault(); annulerChoix(); return }
+  const et = e.target.closest('.etat'); if (et) { e.preventDefault(); t.GS.actions.etatPion(et.dataset.u, et.dataset.k, et.dataset.k === 'sup' ? 0 : false); return }
   const el = e.target.closest('.pc'); if (!el) return
   e.preventDefault(); tip.hex = null
+  if (t.estPontDetruit(el.dataset.id)) { t.pontSuivant(el.dataset.id); return }
   const regagner = e.shiftKey || e.altKey, id = uniteVisee(el.dataset.id)
   if (!regagner && id && t.peutReplacer(id)) menuPion.value = { id, x: e.clientX, y: e.clientY }
   else t.changerPas(el.dataset.id, regagner)
@@ -147,6 +176,11 @@ onBeforeUnmount(() => { removeEventListener('pointermove', deplBouge); removeEve
       <img class="map" id="mapimg" :src="p.images.carte" :alt="t.ASOLO ? 'Carte du jeu solo allié' : t.SOLO ? 'Carte du jeu solo allemand' : 'Carte du jeu à deux joueurs'" draggable="false">
       <svg id="hl" viewBox="-60 -60 120 120" width="120" height="120" :style="hl || {}"><polygon points="0,-58 50.2,-29 50.2,29 0,58 -50.2,29 -50.2,-29" fill="rgba(243,217,162,.25)" stroke="#f3d9a2" stroke-width="4" /></svg>
       <img v-for="s in pions" :key="s.id" :class="classeDe(s)" :style="styleDe(s)" :src="t.IMGS[t.imgOf(s)]" :alt="t.byId[s.id].name" :data-id="s.id" draggable="false">
+      <img v-for="b in pastilles" :key="b.id + b.k" class="etat" :style="stylePastille(b)" :src="t.IMGS[b.img]" :alt="b.lbl" :title="b.lbl + ' · clic droit : retirer'" :data-u="b.id" :data-k="b.k" draggable="false">
+      <svg v-if="traces.length" id="traces" :viewBox="`0 0 ${t.MW} ${t.MH}`" :width="t.MW" :height="t.MH" aria-hidden="true">
+        <defs><marker id="pointe" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" /></marker></defs>
+        <polyline v-for="(l, i) in traces" :key="i" :points="l" marker-end="url(#pointe)" />
+      </svg>
       <div v-for="q in p.K.played || []" :key="'c' + q.n" class="pcard" :class="{ sel: p.ui.selCard === q.n, drag: act?.q === q && act.go }" :data-n="q.n"
            :style="{ backgroundImage: `url(${t.IMGS[t.CARD[q.n].img]})`, left: q.x + 'px', top: q.y + 'px', zIndex: 600 + (q.z || 0) }"
            :title="`Carte ${q.n} jouée · clic : unités activées · glisser : déplacer`">

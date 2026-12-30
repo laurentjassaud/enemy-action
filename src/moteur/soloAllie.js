@@ -1,4 +1,9 @@
 // ======== SOLO ALLIÉ : le système allemand des règles Allied Solo ========
+import { creerIaAllemande, ETATS_RAV } from './iaAllemande.js'
+import { remplacer } from './table.js'
+import { d10, hasard } from '../lib/hasard.js'
+import { bordeMeuse, ouestMeuse } from './regles/terrain.js'
+
 /** Crée le moteur du solo allié : la table dirige le système allemand (règles Allied Solo). */
 export function creerSoloAllie(table){
 const {S,K,PH,DATA,CARD,IMGS,byId,lvOf,imgOf,pname,SC,SCN,SOLO,ASOLO,center,shuffle,pickRand,fuelOut,impSide,matches,actOf,PHN,note2,highlight,verdict,ui,undo,handLim}=table;
@@ -31,13 +36,13 @@ const TOWNH=new Set(Object.values(DATA.town));
 const at=(h,f)=>S.filter(q=>onMap(q)&&q.hex===h&&f(q));
 const mkAt=(h,img)=>at(h,q=>P_(q).img===img);
 const hasMk=(h,...imgs)=>imgs.some(i=>mkAt(h,i).length);
-const unsup=s=>hasMk(s.hex,'Low_Supply_German.png','Out_Of_Supply_German.png','Isolated_German.png');
-const dispG=s=>hasMk(s.hex,'Dispursed_German.png');
+const unsup=s=>s.sup>0||hasMk(s.hex,'Low_Supply_German.png','Out_Of_Supply_German.png','Isolated_German.png');
+const dispG=s=>!!s.disp||hasMk(s.hex,'Dispursed_German.png');
+const aSec=s=>!!s.oof||onMap(s)&&hasMk(s.hex,'Out_Of_Fuel.png');
 const topO=()=>Math.max(...S.map(q=>q.o))+1;
 const putMk=(img,h)=>{const q=S.find(x=>x.loc==='pool'&&P_(x).pool===img);if(!q)return false;Object.assign(q,{loc:'map',hex:h,dx:0,dy:0,moved:false,o:topO()});return true};
 const pullMk=q=>{q.loc='pool';q.moved=false};
 const log=m=>{(PH.alog=PH.alog||[]).unshift(`${PH.day} déc. · ${m}`);PH.alog.length=Math.min(PH.alog.length,50)};
-const d10=()=>1+Math.floor(Math.random()*10);
 const dice=(r,lbl,res)=>{(PH.dice=PH.dice||[]).unshift({r,lbl,res});PH.dice.length=Math.min(PH.dice.length,6);log(`${lbl} : dé ${r} → ${res}`)};
 const EVFR={'Bridge Engineers':'Bridge Engineers (pontonniers)','Consolidation':'Consolidation','Fuel Priority':'Fuel Priority (priorité carburant)','Commandos':'Commandos (Opération Greif)',
   'Ground Freeze':'Ground Freeze (sol gelé)','Fury of Bastogne':'Fury of Bastogne','Manteuffel Directs Traffic':'Manteuffel Directs Traffic','Eisenhower Hesitates':'Eisenhower Hesitates',
@@ -50,15 +55,16 @@ const lbl=n=>CARD[n].act.lbl.replace(/ \((un corps|un Kampfgruppe)[^)]*\)/,'').r
 // ---------- objectifs (9.1) ----------
 const TW=DATA.town,H=nm=>TW[nm]||nm;
 const T1={'6':[['0709','W'],['0408','W'],['1108','N']],'5':[['1412','W'],['1814','N'],['1111','W']],'7':[['2208','S'],['2508','W'],['1911','S']]};
-const T2={'0709':[['0512','W'],['0812','W'],['1014','N']],'0408':[['0112','W'],['0512','W'],['0109','W']],'1108':[['1014','N'],['0812','W'],['0512','W']],
+const T2={'0709':[['0512','W'],['0812','W'],['1014','N']],'0408':[['0212','W'],['0512','W'],['0109','W']],'1108':[['1014','N'],['0812','W'],['0512','W']],
   '1412':[['1219','W'],['0817','W'],['1421','N']],'1814':[['1421','N'],['1219','W'],['1719','N']],'1111':[['0817','W'],['1118','S'],['1316','W']],
   '2208':[['2314','S'],['2612','W'],['1916','S']],'2508':[['2515','W'],['2612','W'],['2314','S']],'1911':[['1916','S'],['2218','W'],['2314','S']]};
-const T3={'0512':[['0117','W'],['0319','W'],['0117','W']],'0812':[['0319','W'],['0117','W'],['0521','W']],'0112':[['0117','W'],['0113','W',1],['0319','W']],
+const T3={'0512':[['0117','W'],['0319','W'],['0117','W']],'0812':[['0319','W'],['0117','W'],['0521','W']],'0212':[['0117','W'],['0113','W',1],['0319','W']],
   '0109':[['0113','W',1],['0117','W'],['0117','W']],'1014':[['0319','W'],['0521','W'],['0922','N']],'0817':[['0625','N'],['0926','N'],['0521','W']],
   '1118':[['0926','W'],['0625','W'],['1125','W']],'1219':[['0926','W'],['1125','W'],['0625','W']],'1421':[['1125','W'],['1326','W'],['0926','W']],
   '1719':[['1326','W'],['1426','N'],['1125','W']],'1316':[['0922','W'],['1125','W'],['1421','N']],'1916':[['1523','S'],['1719','S'],['2019','W']],
   '2218':[['1523','S'],['1719','S'],['2221','W']],'2314':[['1719','S'],['2019','W'],['2615','W',1]],'2515':[['2019','W'],['2221','W'],['2615','W',1]],
   '2612':[['2518','W'],['2019','W'],['2614','W',1]]};
+T3['0112']=T3['0212']; // sauvegardes d'avant la correction de l'hex de Verviers
 const HN=Object.fromEntries(Object.entries(TW).map(([k,v])=>[v,k]));
 const hn=h=>HN[h]?`${HN[h]} (${h})`:`hex ${h}`;
 const objP=a=>S.find(q=>P_(q).obj===a),cobP=c=>S.find(q=>P_(q).cobj===c);
@@ -106,7 +112,7 @@ const drawG=()=>{const n=K.G.deck.pop();if(n===61)release();return n};
 // tirage pour une tactique : la pioche épuisée est remélangée pour ce seul usage (12.38)
 const drawT=()=>{const G=K.G;if(G.deck.length){const n=G.deck.pop();if(n===61)release();
     if(CARD[n].as.ret&&G.deck.length){G.deck.push(n);shuffle(G.deck)}else G.dis.push(n);return {n,ret:CARD[n].as.ret&&G.deck.includes(n)}}
-  if(!G.dis.length)return null;const n=G.dis[Math.floor(Math.random()*G.dis.length)];if(n===61)release();return {n,re:1}};
+  if(!G.dis.length)return null;const n=G.dis[Math.floor(hasard()*G.dis.length)];if(n===61)release();return {n,re:1}};
 
 // ---------- formation d'une carte ----------
 const formOf=(n,cm)=>{const a=CARD[n].act;if(cm&&cm.pe==='Peiper')return s=>isG(s)&&P_(s).fm.un==='Peiper';
@@ -125,7 +131,9 @@ const activeSet=(n,cm)=>{const a=CARD[n].act,d=PH.day;
   const f=formOf(n,cm);return {U:S.filter(s=>(onMap(s)&&!dispG(s)||s.loc==='res')&&f(s))}};
 const armiesOf=(n,cm,U)=>{if(cm.ctr==='B')return ['6','5','7'];if(cm.ctr)return [cm.ctr];
   const set=new Set(U.map(armyOf));if(set.has('O')){set.delete('O');const o=okwObj(U);if(o)set.add(o)}return [...set].filter(a=>a!=='O')};
-const reducedOf=co=>S.filter(s=>isG(s)&&(onMap(s)||s.loc==='res')&&P_(s).fm.co===co&&lvOf(s)>0);
+/** Un pas regagné tient-il dans la limite d'empilement de 6 pas (10.4) ? */
+const pasPossible=s=>!onMap(s)||at(s.hex,isG).reduce((t,q)=>t+steps(q),0)-steps(s)+(P_(s).stn?P_(s).stn[lvOf(s)-1]:1)<=6;
+const reducedOf=co=>S.filter(s=>isG(s)&&(onMap(s)||s.loc==='res')&&P_(s).fm.co===co&&lvOf(s)>0&&ia.ravReserve(s.id));
 
 // ---------- impulsion allemande (8.1) ----------
 const cmdTxt=(c,n)=>({sp:`Événement spécial : ${ev(c.nm)}${dr(c.d)}`,ev:`Événement de commandement : ${ev(c.nm)}${dr(c.d)}`,
@@ -157,8 +165,8 @@ const startG=()=>{const G=K.G,d=PH.day;
   else gi.why='Une seule carte en pioche : elle sert de carte de commandement (8.0).';
   gi.cmd=cmd;gi.sup=sup;log(`Cartes allemandes tirées : ${gi.drawn.join(' et ')} → commandement ${cmd}${sup!=null?`, soutien ${sup}`:''}.`);
   const se=sup!=null&&CARD[sup].as.cmd.find(c=>c.k==='ev'&&inD(c.d,d));if(se){gi.st='sup';gi.se=se}else evalCmd()};
-const oof=fx=>{let k=0;const hexes=new Set();for(const s of S)if(isG(s)&&onMap(s)&&(fx.includes(P_(s).fm.dv)||fx.includes(P_(s).fm.un)))hexes.add(s.hex);
-  for(const h of hexes)if(!hasMk(h,'Out_Of_Fuel.png')&&putMk('Out_Of_Fuel.png',h))k++;layout();log(`${k} marqueur(s) Sans carburant placé(s) (13.51).`)};
+const oof=fx=>{let k=0;for(const s of S)if(isG(s)&&(onMap(s)||s.loc==='res')&&(fx.includes(P_(s).fm.dv)||fx.includes(P_(s).fm.un))){s.oof=true;k++}
+  log(`${k} unité(s) sans carburant aujourd’hui (13.51).`)};
 const endCmd=msg=>{const gi=PH.gi;if(gi.cmd!=null&&!gi.kept)K.G.dis.push(gi.cmd);if(msg)log(`Carte ${gi.cmd} : ${msg}`);
   gi.A=null;gi.r=null;PH.cb=null;
   if(gi.sup!=null){const n=gi.sup;gi.prev=(gi.prev||[]).concat([{n:gi.cmd,res:msg}]);Object.assign(gi,{cmd:n,sup:null,i:0,skip:{},second:true,kept:false});log(`Le soutien ${n} devient la carte de commandement : deuxième impulsion (8.1, 3).`);PH.log=`Impulsion ${PH.imp} (allemande) : carte ${gi.prev.at(-1).n} exécutée ; le soutien ${n} devient la carte de commandement (deuxième commande).`;evalCmd();return}
@@ -166,10 +174,13 @@ const endCmd=msg=>{const gi=PH.gi;if(gi.cmd!=null&&!gi.kept)K.G.dis.push(gi.cmd)
 
 // ---------- activation (9.0) ----------
 const ST=['Barrages alliés adjacents (9.0, 1)','Objectifs d’armée et de corps (9.1)','Mouvement (9.2)','Réserves sur les détachements (15.4)','Attaques (9.5)','Retour en réserve (9.6)','Positions améliorées (9.7)','Fin de la dispersion (12.9)'];
-const startAct=r=>{const gi=PH.gi,cm=CARD[gi.cmd].as.cmd[gi.i];const U=r.U.map(id=>S.find(q=>q.id===id));
+const startAct=r=>{const gi=PH.gi,cm=CARD[gi.cmd].as.cmd[gi.i];let U=r.U.map(id=>S.find(q=>q.id===id));
+  // première carte OKW : toute la réserve OKW arrive (9.81)
+  if(!U.some(onMap)&&U.some(s=>P_(s).fm.co==='OKW')&&!S.some(s=>onMap(s)&&isG(s)&&P_(s).fm.co==='OKW'))U=S.filter(s=>s.loc==='res'&&isG(s)&&P_(s).fm.co==='OKW');
+  const f=cm.ctr?s=>r.g&&hd(s.hex,unite(r.g).hex)<=2&&(cm.ctr==='B'||armyOf(s)===cm.ctr||armyOf(s)==='O'):formOf(gi.cmd,cm);
   const ar=armiesOf(gi.cmd,cm,U),co=[...new Set(U.map(s=>P_(s).fm.co))].filter(c=>['LXVII','LXVI','LXXX'].includes(c));
   S.forEach(q=>q.moved=false);undo.length=0;
-  gi.A={u:r.U,g:r.g,ctr:cm.ctr||null,stage:0,ar,co,obj:{},att:{},chk:{},opt:{},stay:{},dep:{},big:!!cm.ctr,pe:cm.pe||null};gi.st='act';
+  gi.A={u:U.map(s=>s.id),fait:{},disp:S.filter(s=>onMap(s)&&isG(s)&&dispG(s)&&f(s)).map(s=>s.id),g:r.g,ctr:cm.ctr||null,stage:0,ar,co,obj:{},att:{},chk:{},opt:{},stay:{},dep:{},big:!!cm.ctr,pe:cm.pe||null};gi.st='act';
   if(!U.some(onMap)){gi.A.only=1}
   corpsObj();
   log(`Activation de ${U.length} unité(s) (${U.filter(onMap).length} sur la carte, ${U.filter(s=>s.loc==='res').length} en réserve).`);layout()};
@@ -184,7 +195,7 @@ const objFor=s=>{const A=A_(),c=P_(s).fm.co;if(PH.cob[c]==='on')return {k:'c',q:
 const MARG={1:'si seul défenseur d’élite, ou seul défenseur blindé',2:'si moins de 1,5:1, ou défenseur dans un bourg sans PV',3:'si moins de 1,5:1, ou attaque depuis un seul hex',
   4:'si moins de 2:1, ou seul défenseur blindé',5:'si moins de 2:1, ou seul défenseur d’élite',6:'si moins de 2:1, ou défenseur dans un bourg',7:'si moins de 3:1, ou attaque depuis un seul hex',
   8:'si moins de 3:1',9:'si moins de 3:1',10:'si moins de 4:1'};
-const atkCalc=(lead,th)=>{const A=A_(),U=actU(),d=PH.day;const G=U.filter(s=>onMap(s)&&!A.att[s.id]&&nb(s.hex).includes(th)&&!unsupOOS(s)&&!hasMk(s.hex,'Out_Of_Fuel.png')&&!dispG(s));
+const atkCalc=(lead,th)=>{const A=A_(),U=actU(),d=PH.day;const G=U.filter(s=>onMap(s)&&!A.att[s.id]&&nb(s.hex).includes(th)&&!unsupOOS(s)&&!aSec(s)&&!dispG(s));
   const sup=PH.gi.sup!=null?gtac(PH.gi.sup,d).T:[];
   const AC=sup.includes('Assault Coordination')?S.filter(s=>onMap(s)&&isG(s)&&!A.u.includes(s.id)&&nb(s.hex).includes(th)&&!dispG(s)):[];
   const D=at(th,isA);const o=(A.opt||{})[th]||{};
@@ -200,8 +211,8 @@ const atkCalc=(lead,th)=>{const A=A_(),U=actU(),d=PH.day;const G=U.filter(s=>onM
   const dm=(d===16?1:0)+(o.elA&&!elD?1:0)+(A.big?1:0)+(o.tac?1:0);
   const allLow=[...G].length&&G.every(s=>hasMk(s.hex,'Low_Supply_German.png'));
   return {G,AC,R,D,gs,ds,ratio,mods,hexes,onlyArm,town,dm,iso,allLow,o,sup}};
-const unsupOOS=s=>hasMk(s.hex,'Out_Of_Supply_German.png','Isolated_German.png');
-const leads=()=>{const A=A_();return actU().filter(s=>onMap(s)&&!A.att[s.id]&&steps(s)>=2&&!unsupOOS(s)&&!dispG(s)&&!hasMk(s.hex,'Out_Of_Fuel.png')&&advH(s.hex).some(h=>!A.chk[h])).sort(asc)};
+const unsupOOS=s=>s.sup>1||hasMk(s.hex,'Out_Of_Supply_German.png','Isolated_German.png');
+const leads=()=>{const A=A_();return actU().filter(s=>onMap(s)&&!A.att[s.id]&&steps(s)>=2&&!unsupOOS(s)&&!dispG(s)&&!aSec(s)&&advH(s.hex).some(h=>!A.chk[h])).sort(asc)};
 const fmtR=r=>r>=1?`${(Math.floor(r*10)/10).toString().replace('.',',')}:1`:`1:${(Math.ceil(10/r)/10).toString().replace('.',',')}`;
 const decide=c=>{if(c.iso)return {k:'go',t:'tous les défenseurs sont isolés : l’attaque a lieu'};if(c.ratio>=4)return {k:'go',t:'rapport d’au moins 4:1 : l’attaque a lieu'};
   if(c.ratio<1)return {k:'no',t:'rapport inférieur à 1:1 : attaque annulée'};if(c.ratio<3&&c.allLow)return {k:'no',t:'moins de 3:1 et tous les attaquants mal ravitaillés : annulée'};
@@ -216,24 +227,26 @@ const enter=()=>{const d=PH.day,c=DATA.cal[d];
   if(d===16&&PH.ph<3){PH.ph=3;PH.imp=1;startImp();return true}
   if(PH.ph===0){let n=0;S.forEach(s=>{if(s.loc==='cal'&&isA(s)&&s.day===d){s.loc='res';s.arr=d;n++}});layout();
     const late=d>=18?S.filter(s=>s.loc==='res'&&isA(s)&&s.day&&s.day<=d-2).length:0;
-    const meuse=!PH.okw&&S.some(s=>s.loc==='okw');
-    note2(`Phase des réserves : ${n} renfort(s) allié(s) du ${d} passent dans la case des réserves ; les renforts allemands restent sur le calendrier jusqu’à la carte Army Group B (8.2).`+(late?` ${late} réserve(s) alliée(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(meuse?' Si une unité allemande est adjacente à la Meuse ou au-delà, libérez la réserve OKW (9.8, bouton du calendrier).':''));return true}
+    const meuse=!PH.okw&&S.some(s=>s.loc==='okw'),okw=meuse&&S.some(s=>onMap(s)&&isG(s)&&(bordeMeuse(s.hex)||ouestMeuse(s.hex)));if(okw)okwrel();
+    note2(`Phase des réserves : ${n} renfort(s) allié(s) du ${d} passent dans la case des réserves ; les renforts allemands restent sur le calendrier jusqu’à la carte Army Group B (8.2).`+(late?` ${late} réserve(s) alliée(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(okw?' Une unité allemande est à la Meuse : la réserve OKW est libérée (9.8).':''));return true}
   if(PH.ph===1){let msg='';if(!PH.prepDay||PH.prepDay<d)msg=prep(K,d);else msg=`Allié : ${K.A.deck.length} cartes · Allemand : ${K.G.deck.length}`;
     PH.prepDay=d;const P=K.A;while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();renderPlayed();
     note2(`Paquets du ${d} préparés. ${msg}. Main initiale tirée (${P.hand.length} cartes).`);return true}
   if(PH.ph===2){const P=K.A;if(!P.hand.length&&P.deck.length){while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();log(`Main initiale tirée (${P.hand.length} cartes).`)}
-    note2(`Phase de ravitaillement (13.0) :${d>=18&&!noDet?' générez les détachements allemands (15.5),':''} vérifiez le ravitaillement ${d>=19?'des deux camps':'des unités alliées et des barrages'} et placez les marqueurs (panneau IA, réserve de marqueurs). Interdiction aérienne : vous pouvez jouer un événement Airpower de votre main (5.1).`);return true}
+    ia.phaseRavitaillement();
+    note2(`Phase de ravitaillement (13.0) :${d>=18&&!noDet?' détachements allemands générés (15.5),':''} ravitaillement ${d>=19?'des deux camps':'des unités alliées et des barrages'} vérifié par la table (détail dans le journal du panneau IA). Interdiction aérienne : vous pouvez jouer un événement Airpower de votre main (5.1).`);return true}
   if(PH.ph===3){PH.imp=1;startImp();return true}
-  if(PH.ph===4){table.viderTasse();renderChits();let k=0;
-    for(const q of S)if(onMap(q)&&['Dispursed_German.png','Dispursed_Allied.png','Out_Of_Fuel.png'].includes(P_(q).img)){pullMk(q);k++}layout();
+  if(PH.ph===4){oublier();PH.cbt=null;PH.trace=[];table.viderTasse();ia.finDeJour();let k=0;
+    for(const q of S)if(onMap(q)&&['Dispursed_German.png','Dispursed_Allied.png','Out_Of_Fuel.png'].includes(P_(q).img)){pullMk(q);k++}
     const r=verd();if(!PH.over&&r.end)PH.over=r.txt;
-    note2(`Fin du ${d} : jetons remis dans la tasse, ${k} marqueur(s) Dispersé / Sans carburant retiré(s).${!noDet?' Vérifiez le retrait des détachements (15.3).':''} ${PH.vp} PV allemands. `+(PH.over?`${PH.over}. ${r.rule||''}`:'Pas de décision ce jour, la partie continue.'));return true}
+    note2(`Fin du ${d} : jetons remis dans la tasse, ${k} marqueur(s) Dispersé / Sans carburant retiré(s). ${PH.vp} PV allemands. `+(PH.over?`${PH.over}. ${r.rule||''}`:'Pas de décision ce jour, la partie continue.'));return true}
   return false};
-const startImp=()=>{const sd=impSide(PH.imp);S.forEach(q=>q.moved=false);undo.length=0;layout();highlight(null);PH.np=0;PH.cb=null;
-  if(sd==='G'){startG();const gi=PH.gi;note2(`Impulsion ${PH.imp} (allemande) : ${gi.st==='done'?gi.res:`commande ${gi.cmd}${gi.sup!=null?`, soutien ${gi.sup}`:''}. Suivez le panneau IA allemande.`}`)}
+const startImp=()=>{const sd=impSide(PH.imp);S.forEach(q=>q.moved=false);undo.length=0;layout();highlight(null);PH.np=0;PH.cb=null;PH.bonus=null;ia.nouvelleImpulsion();oublier();
+  if(sd==='G'){startG();const gi=PH.gi;note2(`Impulsion ${PH.imp} (allemande) : ${gi.st==='done'?gi.res:`commande ${gi.cmd}${gi.sup!=null?`, soutien ${gi.sup}`:''}. « Étape suivante » dans le panneau la fait jouer.`}`)}
   else{PH.gi=null;const s16=PH.day===16?' Le 16 : unités non mécanisées limitées à un hex, pas de destruction de pont par Engineers ni d’Artillery (4.12).':'';
     note2(`Impulsion ${PH.imp} (alliée)${PH.last?' — dernière de la journée':''} : jouez une carte de votre main (double-clic) ou passez, puis « Fin de votre impulsion ».${s16}`)}};
 const next=()=>{const d=PH.day;
+  if(combatEnCours()){note2('Terminez d’abord le combat en cours dans le panneau IA.');return}
   if(impSide(PH.imp)==='G'){const gi=PH.gi;
     if(gi&&gi.st!=='done'&&!gi.force){gi.force=1;note2('L’impulsion allemande n’est pas terminée dans le panneau IA. Cliquez à nouveau pour la clore quand même.');return}
     if(gi&&gi.st!=='done'){if(gi.cmd!=null)K.G.dis.push(gi.cmd);if(gi.sup!=null)K.G.dis.push(gi.sup)}
@@ -244,13 +257,14 @@ const next=()=>{const d=PH.day;
   log(`Impulsion alliée ${PH.imp} terminée${k?` ; ${k} carte(s) tirée(s)`:''}.`);
   if(!K.G.deck.length){PH.last=false;PH.ph=4;enter();return}
   PH.imp++;startImp()};
-const newDay=()=>{PH.gi=null;PH.last=false;PH.cb=null;PH.np=0;PH.lastAct=null;PH.curAct=null};
+const newDay=()=>{PH.cbt=null;PH.gi=null;PH.last=false;PH.cb=null;PH.np=0;PH.lastAct=null;PH.curAct=null};
 // textes de la barre de phase : bouton « suivant » et intitulé de l'impulsion
 const bar=()=>{const o={};if(PH.ph===3&&PH.imp){o.next=impSide(PH.imp)==='G'?'Fin de l’impulsion allemande':'Fin de votre impulsion';
     o.phase=`${PH.day} déc. 1944 · IV. Commandement · impulsion ${PH.imp} (${impSide(PH.imp)==='G'?'allemande':'alliée'}) · pioche allemande ${K.G.deck.length}`}
   else if(PH.ph===2)o.next='Phase de commandement';else if(PH.ph<0)o.next=SC==='5'?'Commencer':'Commencer le 16 décembre';
   return o};
-const played=n=>{if(PH.ph!==3||!PH.imp||impSide(PH.imp)!=='A')return;PH.np=(PH.np||0)+1;const a=CARD[n].act;
+const played=n=>{if(PH.ph!==3||!PH.imp||impSide(PH.imp)!=='A')return;PH.np=(PH.np||0)+1;const a=CARD[n].act;Object.assign(PH,{cibles:[],recul:[],ontAttaque:[],bonus:a.t==='army'||a.t==='all'?n:null}); // nouvelle activation : attaques de nouveau permises (12.1)
+
   if(PH.np===1){PH.curAct=a.lbl;if(PH.lastAct&&PH.lastAct===a.lbl)ui.dlog+=` Attention (6.4) : ${a.lbl} a été activée à l’impulsion alliée précédente.`}};
 
 // ---------- victoire (17–18, perspective alliée) ----------
@@ -283,18 +297,59 @@ const dealSetup=()=>{const deck=shuffle(DATA.setup.map(c=>c.n)),pil={};const CO=
   const byN=Object.fromEntries(DATA.setup.map(c=>[c.n,c]));
   while(deck.length){const n=deck.pop(),c=byN[n];(pil[c.co]=pil[c.co]||[]).push(n);if(CO.every(k=>pil[k])&&Object.values(pil).some(p=>p.length>=3))break}
   return CO.map(k=>({co:k,p:(pil[k]||[]).slice().reverse()}))};
-const setup=()=>{Object.assign(PH,{alog:[],dice:[],gi:null,last:false,np:0,ost:{'6':0,'5':0,'7':0},cob:{},depot:[],a7:false,lastAct:null,curAct:null});
+const setup=()=>{Object.assign(PH,{alog:[],dice:[],gi:null,last:false,np:0,ost:{'6':0,'5':0,'7':0},cob:{},depot:[],a7:false,lastAct:null,curAct:null,villes:SC==='5'?null:{},ponts:{},cbt:null,trace:[],meuse:false,meuse10:false,elimA:SC==='5'?null:0,wwA:[],ravJour:null,bonus:null});oublier();
   if(SC==='5'){Object.assign(PH.ost,{'6':3,'5':2,'7':3});PH.cob={LXVII:'on',LXVI:'on',LXXX:'on'};PH.depot=[];
     const G=K.G;for(const n of [38,56,62,66,39,50]){const i=G.deck.indexOf(n);if(i>=0)G.deck.splice(i,1)}G.dis.push(38,56,62,66);shuffle(G.deck);
     const A=K.A;const drawn=pickRand(A.avail,8);A.deck.push(...drawn);shuffle(A.deck);while(A.hand.length<7&&A.deck.length)A.hand.push(A.deck.pop());PH.prepDay=22;
-    PH.ph=3;PH.imp=1;PH.gi={i:0,skip:{},st:'sel',drawn:[39,50],cmd:39,sup:50,why:'Crisis at the Meuse : cartes 39 (commandement) et 50 (soutien) déjà en place (18.5).'};evalCmd();
+    PH.ph=3;PH.imp=1;PH.gi={i:0,skip:{},st:'sel',drawn:[39,50],cmd:39,sup:50,why:'Crisis at the Meuse : cartes 39 (commandement) et 50 (soutien) déjà en place (18.5).'};ia.synchro();evalCmd();
     log('Crisis at the Meuse : cartes 38, 56, 62 et 66 défaussées ; 39 en commandement, 50 en soutien ; main alliée de 7 cartes (18.5).');
-    PH.log='Crisis at the Meuse : la partie commence par l’impulsion allemande. Suivez le panneau IA allemande.'}
+    PH.log='Crisis at the Meuse : la partie commence par l’impulsion allemande. « Étape suivante » dans le panneau la fait jouer.'}
   else{const A=K.A,c=DATA.cal[16];const drawn=pickRand(A.avail,c.a);A.deck.push(...drawn);shuffle(A.deck);while(A.hand.length<c.h&&A.deck.length)A.hand.push(A.deck.pop());PH.prepDay=16;
     PH.su=dealSetup();PH.suDone=false;
     PH.log=`Mise en place de ${SCN.name} (solo allié) : ${PH.su.reduce((t,x)=>t+x.p.length,0)} cartes de mise en place tirées, ${K.G.deck.length} cartes allemandes en pioche et ${K.G.dis.length} en défausse. Ajustez les positions selon les cartes de mise en place du panneau, puis « Commencer le 16 décembre ».`}};
 const dep=s=>{const A=A_();if(A&&isG(s))A.dep[s.id]=1};
 const replier=s=>{const A=A_();if(A)delete A.dep[s.id]};
+
+// ---------- l'IA joue son impulsion ----------
+/** Objectif d'armée d'une unité : hex, direction du marqueur et armée. */
+const objectifDe=s=>{let a=armyOf(s);const A=A_();if(a==='O')a=A&&A.ctr&&A.ctr!=='B'?A.ctr:okwObj([s]);const q=a&&objP(a);
+  return q&&onMap(q)?{hex:q.hex,dir:dirOf(q)[0],armee:a}:{}};
+/** Une unité de l'armée entre dans son objectif : le troisième est définitif (9.15). */
+const atteint3=a=>{if(PH.ost[a]!==3)return false;if(a==='7'){PH.a7=true;PH.ost[a]=4;log('7e Armée : 3e objectif atteint, méthodes 1 à 9 seulement et toutes ses unités comptent comme infanterie (9.15).')}
+  else{objP(a).hex='0139';PH.ost[a]=4;log(`3e objectif atteint : celui de la ${ANAME[a]} passe en 0139 (9.15).`)}return true};
+const atteintObjectif=(s,h)=>{const a=armyOf(s),q=objP(a);if(q&&onMap(q)&&q.hex===h)atteint3(a)};
+/** Étape 2 d'une activation : place ou déplace les objectifs des armées activées (9.11). Vrai si l'un d'eux a changé. */
+const verifierObjectifs=s=>{const A=A_();let k=0;for(const a of A.ar){const st=PH.ost[a]||0,q=objP(a);A.obj[a]='vérifié';
+    if(st===0||st<3&&onMap(q)&&(objNear(a)||ia.aPorteeDe(s,q.hex))){rollObj(a);k++}
+    else if(st===3&&at(q.hex,x=>isG(x)&&armyOf(x)===a).length&&atteint3(a))k++}
+  return k>0};
+const ia=creerIaAllemande(table,{log,dice,short,sansDetachements:noDet,objectif:objectifDe,corps:c=>cobP(c).hex,tactiques:gtac,drawT,matches,atteintObjectif,verifierObjectifs,reserveDefense:(n,D)=>reserveDefense(n,D),decide:c=>decide(c),marg:(c,r)=>marg(c,r),fmtR:r=>fmtR(r),hn:h=>HN[h]?`${HN[h]} (${h})`:h});
+/** Commande en cours, jouée par la table ; un événement reste au joueur. */
+const jouerCommande=()=>{const gi=PH.gi,c=CARD[gi.cmd].as.cmd[gi.i];
+  if(c.k==='rp'){const l=[];for(const s of reducedOf(CARD[gi.cmd].act.co[0]).sort(desc))if(l.length<c.n&&pasPossible(s)){s.lv=lvOf(s)-1;l.push(short(s))}
+    return endCmd(`remplacements : ${l.join(' et ')||'aucun pas possible (empilement)'}${l.length?' regagne'+(l.length>1?'nt':'')+' un pas':''} (16.2).`)}
+  if(gi.r.ok==='waste')return endCmd(`activation gaspillée (${gi.r.why}).`);
+  startAct(gi.r)};
+const remplacer_=ids=>{let k=0;for(const s of unites(ids))if(lvOf(s)>0){s.lv=lvOf(s)-1;k++}endCmd(`remplacements : ${k} pas regagné(s) (16.2).`)};
+const finActivation=()=>{const n=Object.keys(A_().att).length;endCmd(`activation terminée${n?` (${n} unité(s) ont attaqué)`:''}.`)};
+const enG=()=>PH.ph===3&&PH.imp>0&&impSide(PH.imp)==='G'&&!!PH.gi;
+const attendEvenement=()=>enG()&&(PH.gi.st==='sup'||PH.gi.st==='cmd'&&/^(sp|ev|one)$/.test(CARD[PH.gi.cmd].as.cmd[PH.gi.i].k));
+const combatEnCours=()=>!!PH.cbt&&PH.cbt.st!=='fini';
+/** L'IA peut-elle continuer seule ? Non pendant un combat à décider, un événement à appliquer, ou une fois l'impulsion finie. */
+const peutContinuer=()=>enG()&&!PH.over&&!combatEnCours()&&!attendEvenement()&&PH.gi.st!=='done';
+const pas1=()=>{if(PH.gi.st==='cmd'){ia.fermerCombat();jouerCommande()}else if(!ia.pasActivation())finActivation()};
+// instantanés pour annuler une étape de l'IA (en mémoire seulement)
+const instantanes=[];
+const memoriser=()=>{instantanes.push(JSON.stringify([S,K,PH,table.C]));if(instantanes.length>40)instantanes.shift();ui.iaAnnulables=instantanes.length;undo.length=0};
+function oublier(){instantanes.length=0;ui.iaAnnulables=0}
+const montrer=()=>{const l=PH.trace||[],x=l.length&&l[l.length-1].id;if(x&&unite(x)?.loc==='map')table.centrerSur(x);else if(PH.cbt)focus(PH.cbt.def.concat(PH.cbt.att).find(i=>unite(i)?.loc==='map'))};
+/** Tactiques alliées jouables ce jour : une entrée par carte, plus le bonus d'une activation d'armée (12.33, 12.34). */
+const JOKER=['Airpower','Artillery','Assault Coordination','Engineers','Reinforce Battle','Tank Battalion'];
+const tactiquesA=defense=>{const joker=(defense?[...JOKER.filter(x=>x!=='Assault Coordination'),'Bug Out','Screen']:JOKER).map(nm=>({lbl:nm,nms:[nm]}));
+  const l=K.A.hand.map(n=>{const a=CARD[n].act.t,T=(CARD[n].tac||[]).filter(x=>inD(x.d,PH.day)).map(x=>x.nm);return {n,l:a==='army'||a==='all'?joker:T.length?[{lbl:T.join(' et '),nms:T}]:[]}}).filter(x=>x.l.length);
+  return !defense&&PH.bonus?[{n:null,l:joker},...l]:l};
+/** État d'un pion pour ses pastilles et son menu ; null hors unité. */
+const etatDe=s=>P_(s).mk||!P_(s).fm?.sd?null:{sd:P_(s).fm.sd,disp:!!s.disp,oof:!!s.oof,sup:s.sup||0};
 
 // ---------- lecture pour le panneau (composants Vue de components/ia/allemande) ----------
 const unite=id=>S.find(q=>q.id===id);
@@ -306,7 +361,7 @@ const ligne=s=>({num:two(sel(s)),nom:short(s),detail:`${lieu(s)} · pot. ${str(s
 const commandes=n=>{const gi=PH.gi,me=!!gi&&gi.cmd===n;return CARD[n].as.cmd.map((c,i)=>({txt:cmdTxt(c,n),pourquoi:me&&gi.skip[i]||'',
   etat:!me?'':gi.skip[i]?'skip':i!==gi.i?'':gi.st==='cmd'?'cur':gi.st==='act'||gi.st==='done'?'done':''}))};
 /** Pions en surbrillance sur la carte. */
-const actifs=()=>{const gi=PH.gi;if(!gi)return [];if(gi.st==='act')return gi.A.u;return gi.st==='cmd'&&gi.r&&gi.r.U||[]};
+const actifs=()=>{if(PH.cbt)return [...PH.cbt.att,...PH.cbt.def];const gi=PH.gi;if(!gi)return [];if(gi.st==='act')return gi.A.u;return gi.st==='cmd'&&gi.r&&gi.r.U||[]};
 const etat=()=>`pioche ${K.G.deck.length} · déf. ${K.G.dis.length} · à venir ${K.G.future.length}`;
 const focus=id=>{const s=unite(id);if(!s||!onMap(s))return;table.centrerSur(id)};
 const SETUP=Object.fromEntries(DATA.setup.map(c=>[c.n,c]));
@@ -341,10 +396,10 @@ const mouvement=()=>{const d=PH.day,M=surCarte();
   return {methodes:L,unites:M.sort(asc),reste:M.filter(s=>!aBouge(s)).length}};
 const division=s=>P_(s).fm.dv||P_(s).fm.co;
 // étape 4 : réserves sur les détachements (15.4)
-const releve=()=>({R:actU().filter(s=>s.loc==='res'&&!brk(s)&&(PH.day>=21||typ(s)==='I')&&!hasMk(s.hex,'Out_Of_Fuel.png')).sort(desc),
+const releve=()=>({R:actU().filter(s=>s.loc==='res'&&!brk(s)&&(PH.day>=21||typ(s)==='I')&&!aSec(s)).sort(desc),
   detachements:S.filter(q=>onMap(q)&&P_(q).img==='German_Detachment.png'&&!nb(q.hex).some(h=>at(h,s=>isG(s)&&!brk(s)).length)&&!at(q.hex,isG).length)});
 // étape 5 : test d'attaque de l'unité de tête (9.5)
-const reservesPlacables=()=>actU().filter(s=>s.loc==='res'&&!hasMk(s.hex,'Out_Of_Fuel.png')).sort(asc);
+const reservesPlacables=()=>actU().filter(s=>s.loc==='res'&&!aSec(s)).sort(asc);
 const attaque=()=>{const A=A_(),s=leads()[0];if(!s)return null;
   const cibles=advH(s.hex).filter(x=>!A.chk[x]).map(th=>({th,c:atkCalc(s,th)})).sort((a,b)=>b.c.ratio-a.c.ratio);
   const {th,c}=cibles.find(x=>x.th===A.tgt)||cibles[0];
@@ -361,13 +416,14 @@ const hexDisperses=()=>hexActifs().filter(h=>hasMk(h,'Dispursed_German.png'));
 const reserveMarqueurs=()=>DATA.pool.map(x=>({...x,q:S.find(s=>s.loc==='pool'&&P_(s).pool===x.img)}));
 
 // ---------- défense allemande (12.22) ----------
+/** Réserves qui peuvent être le défenseur non détecté : même division, puis même corps, puis numéro croissant. */
+const reserveDefense=(n,D)=>{const a=CARD[n].act,m=D.find(s=>matches(a,P_(s).fm));if(!m)return [];const f=P_(m).fm;
+  const ok=a.t==='all'?s=>armyOf(s)===armyOf(m):s=>matches(a,P_(s).fm),pr=s=>P_(s).fm.dv===f.dv?0:P_(s).fm.co===f.co?1:2;
+  return S.filter(s=>s.loc==='res'&&isG(s)&&!aSec(s)&&ok(s)).sort((x,y)=>pr(x)-pr(y)||asc(x,y))};
 const defDraw=th=>{const D=at(th,isG);if(!D.length){ui.dlog=`Aucune unité allemande en ${th}.`;return}
   if(D.some(s=>P_(s).fm.un==='VDH'||/VDH/.test(P_(s).name))){PH.cb=null;ui.dlog='Von der Heydte : pas de carte allemande (12.37).';return}
   const r=drawT();if(!r){ui.dlog='Plus aucune carte allemande.';return}const n=r.n,a=CARD[n].act,d=PH.day,{T,big}=gtac(n,d);
-  const m=D.find(s=>matches(a,P_(s).fm)),st=D.reduce((t,s)=>t+steps(s),0);let R=[];
-  if(m&&st<4){const pool=S.filter(s=>s.loc==='res'&&isG(s)&&!hasMk(s.hex,'Out_Of_Fuel.png'));const f=P_(m).fm;
-    const ok=a.t==='div'?s=>matches(a,P_(s).fm):a.t==='corps'?s=>a.co.includes(P_(s).fm.co):a.t==='army'?s=>a.co.includes(P_(s).fm.co):s=>armyOf(s)===armyOf(m);
-    const pr=s=>P_(s).fm.dv===f.dv?0:P_(s).fm.co===f.co?1:2;R=pool.filter(ok).sort((x,y)=>pr(x)-pr(y)||asc(x,y)).slice(0,1)}
+  const m=D.find(s=>matches(a,P_(s).fm)),st=D.reduce((t,s)=>t+steps(s),0),R=m&&st<4?reserveDefense(n,D).slice(0,1):[];
   PH.cb={n,mode:'def',T,big,re:r.re,ret:r.ret,match:m&&st<4?short(m):null,R:R.map(s=>s.id),th};
   log(`Défense allemande en ${th} : carte ${n} (${lbl(n)}) · ${T.join(' + ')||'aucune tactique'}${R.length?` · défenseur non détecté possible : ${short(R[0])}`:''}.`)};
 
@@ -382,6 +438,26 @@ const okwrel=()=>{PH.okw=PH.day;K.okwIn=PH.day;let k=0;S.forEach(s=>{if(s.loc===
 /** Change une option du test d'attaque en cours : le dé déjà lancé sur cette cible ne vaut plus. */
 const optionsCible=()=>{const A=A_(),{th}=attaque();A.tgt=th;A.opt=A.opt||{};A.opt[th]=A.opt[th]||{};if(A.res&&A.res.th===th)A.res=null;return A.opt[th]};
 const actions={
+  // l'IA joue seule
+  /** Une étape : commande, action d'une unité. */
+  continuer(){if(!peutContinuer())return;memoriser();pas1();montrer()},
+  /** Toutes les étapes, jusqu'à la fin de l'impulsion ou à une décision du joueur. */
+  toutJouer(){if(!peutContinuer())return;memoriser();for(let i=0;i<400&&peutContinuer();i++)pas1();montrer()},
+  /** Revient avant la dernière étape de l'IA ou le dernier choix de combat. */
+  annulerEtape(){const x=instantanes.pop();if(!x)return;const [s,k,ph,c]=JSON.parse(x);remplacer(S,s);remplacer(K,k);remplacer(PH,ph);remplacer(table.C,c);undo.length=0;ui.iaAnnulables=instantanes.length},
+  // combats : décisions du joueur
+  /** @param {{carte:number|null,nms:string[]}[]} tactiques */
+  defendre(tactiques){memoriser();ia.defendre(tactiques);montrer()},
+  perdrePas(id){memoriser();ia.perdre(id)},
+  reculer(hex){memoriser();ia.reculer(hex)},
+  disperserAttaquants(){memoriser();ia.disperserAttaquants()},
+  declarerAttaque(x){memoriser();ia.declarerAttaque(x);montrer()},
+  tirerEnPlus(k){memoriser();ia.tirerEnPlus(k)},
+  finirCombat(){ia.fermerCombat()},
+  /** Une unité alliée activée touche un détachement : il est retiré (15.3). */
+  retirerDetachement(h){memoriser();ia.retirerMk('German_Detachment.png',h);log(`Détachement allemand retiré en ${h} (15.3).`)},
+  /** État d'un pion, changé à la main : dispersé, sans carburant, ravitaillement. */
+  etatPion(id,k,v){const s=unite(id);s[k]=v;log(`${short(s)} : ${k==='disp'?(v?'dispersée':'n’est plus dispersée'):k==='oof'?(v?'sans carburant':'a du carburant'):ETATS_RAV[v]}.`)},
   // cartes de commandement et de soutien
   soutienApplique(){const gi=PH.gi;K.G.dis.push(gi.sup);log(`Soutien ${gi.sup} : ${gi.se.nm} appliqué, carte défaussée.`);gi.sup=null;evalCmd()},
   soutienImpossible(){log(`Soutien ${PH.gi.sup} : événement impossible, la carte reste en soutien.`);evalCmd()},
@@ -389,16 +465,15 @@ const actions={
   evenementApplique(){const gi=PH.gi;endCmd(`${cmdTxt(CARD[gi.cmd].as.cmd[gi.i])} : appliqué.`)},
   activationGaspillee(){endCmd('activation gaspillée (aucune unité).')},
   /** @param {string[]} ids unités cochées, qui regagnent un pas */
-  remplacements(ids){let k=0;for(const s of unites(ids))if(lvOf(s)>0){s.lv=lvOf(s)-1;k++}endCmd(`remplacements : ${k} pas regagné(s) (16.2).`)},
+  remplacements(ids){remplacer_(ids)},
   // activation, étape par étape
   activer(){startAct(PH.gi.r)},
   etape(i){A_().stage=i},
-  etapeSuivante(){const A=A_();if(A.stage<7){A.stage++;return}const n=Object.keys(A.att).length;endCmd(`activation terminée${n?` (${n} unité(s) ont attaqué)`:''}.`)},
+  etapeSuivante(){const A=A_();if(A.stage<7){A.stage++;return}finActivation()},
   retirerBarrages(){const RB=barrages();RB.forEach(pullMk);log(`${RB.length} barrage(s) allié(s) retiré(s).`)},
   deplacerObjectif(a){rollObj(a);A_().obj[a]='vérifié'},
   objectifEnPlace(a){A_().obj[a]='reste en place';log(`Objectif de la ${ANAME[a]} : reste en place.`)},
-  objectifAtteint(a){if(a==='7'){PH.a7=true;log('7e Armée : 3e objectif atteint, méthodes 1 à 9 seulement et toutes ses unités comptent comme infanterie (9.15).')}
-    else{objP(a).hex='0139';PH.ost[a]=4;log(`Objectif de la ${ANAME[a]} déplacé en 0139 (9.15).`)}A_().obj[a]='3e objectif atteint'},
+  objectifAtteint(a){atteint3(a);A_().obj[a]='3e objectif atteint'},
   reste(id){const A=A_();A.stay[id]=!A.stay[id]},
   releverDetachement(id){const q=unite(id),s=releve().R[0];if(!s)return;
     Object.assign(s,{loc:'map',hex:q.hex,dx:0,dy:0,moved:false,o:topO()});A_().dep[s.id]=1;pullMk(q);log(`${short(s)} remplace le détachement en ${q.hex} (15.4).`)},
@@ -428,6 +503,7 @@ const actions={
   lancerDe(){const r=d10();dice(r,'Dé',String(r))},
 };
 return {init,prep,lim,setup,enter,next,newDay,bar,played,verdict:verd,jourCalendrier,okwrel,dep,replier,hd,nb,ctrOf,activeSet,atkCalc,rollObj,startG,drawT,
+  peutContinuer,combatEnCours,attendEvenement,optionsA:ia.optionsA,attaquables:ia.attaquables,detachementsVoisins:ia.detachementsVoisins,tactiquesA,etatDe,ia,
   actifs,etat,centrer:focus,actions,ETAPES:ST,SETUP,sansDetachements:noDet,
   unite,unites,ligne,short,two,sel,str,asc,dr,lbl,cmdTxt,commandes,tactiques:gtac,rapport:fmtR,division,actives:actU,surCarte,
   cartesAirpower,barrages,objectifsArmee,objectifsCorps,mouvement,noteMouvement,aBouge,releve,attaque,reservesPlacables,retours,hexAmeliorables,hexDisperses,reserveMarqueurs}}

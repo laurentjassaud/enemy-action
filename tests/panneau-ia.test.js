@@ -57,6 +57,29 @@ describe('solo allemand : panneau de l’IA alliée', () => {
     expect(X.some(s => s.loc === 'map')).toBe(true)
     expect(t.PH.ai.st).toBe('done')
   })
+  it('joue l’impulsion alliée étape par étape et sait revenir en arrière', async () => {
+    monter('G', '4'); Object.assign(t.PH, { day: 19, ph: 3, imp: 2, ai: { st: 'draw' } }); await nextTick()
+    const avant = JSON.stringify([t.S, t.K, t.PH])
+    await cliquer('Étape suivante'); expect(t.PH.ai.n).toBeTypeOf('number'); expect(principal().textContent).toMatch(/Carte \d+/)
+    await cliquer('Annuler l’étape'); expect(JSON.stringify([t.S, t.K, t.PH])).toBe(avant)
+    for (let i = 0; i < 60 && t.PH.ai.st !== 'done'; i++) await cliquer(bouton('Jouer toute') ? 'Jouer toute' : t.GS.attendEvenement() ? 'Événement appliqué' : 'Résoudre')
+    expect(t.PH.ai.st).toBe('done')
+  })
+  it('résout une attaque du joueur', async () => {
+    monter('G', '4'); Object.assign(t.PH, { day: 19, ph: 3, imp: 1 }); await nextTick()
+    const c = t.GS.attaquables()[0], l = principal().querySelector('select[aria-label="Hex attaqué"]')
+    l.value = c.hex; l.dispatchEvent(new Event('change')); await nextTick(); await nextTick()
+    expect(principal().querySelectorAll('.ur input:checked')).toHaveLength(c.att.length)
+    await cliquer('Attaquer ' + c.hex); expect(t.PH.cbt.hex).toBe(c.hex)
+    for (let i = 0; i < 20 && t.PH.cbt.st !== 'fini'; i++) await cliquer(bouton('S’arrêter') ? 'S’arrêter' : '−1 pas')
+    expect(t.PH.cbt.jetons.length).toBeGreaterThan(0)
+    t.suivant(); expect(t.PH.log).not.toContain('combat en cours'); await cliquer('Combat terminé'); expect(t.PH.cbt).toBeNull()
+  })
+  it('complète une sauvegarde d’avant la réserve de marqueurs', () => {
+    monter('G', '4'); const vieux = t.S.filter(s => s.loc !== 'pool').map(s => ({ ...s })); vieux[3].hex = '1111'
+    localStorage.setItem('eaags-s4-pieces', JSON.stringify(vieux)); app.unmount(); monter('G', '4')
+    expect(pion(vieux[3].id).hex).toBe('1111'); expect(t.S.some(s => s.loc === 'pool')).toBe(true)
+  })
 })
 
 describe('solo allié : panneau de l’IA allemande', () => {
@@ -92,6 +115,23 @@ describe('solo allié : panneau de l’IA allemande', () => {
     t.deployer(d.id, libre); await activation(3, du('G').filter(q => q.loc === 'res').map(q => q.id))
     await cliquer(libre + ' ←')
     expect(d.loc).toBe('pool'); expect(du('G').some(q => q.loc === 'map' && q.hex === libre)).toBe(true)
+  })
+  it('joue l’impulsion allemande étape par étape et sait revenir en arrière', async () => {
+    monter('A', '5'); const avant = JSON.stringify([t.S, t.K, t.PH])
+    await cliquer('Étape suivante'); expect(t.PH.gi.st).toBe('act')
+    await cliquer('Annuler l’étape'); expect(JSON.stringify([t.S, t.K, t.PH])).toBe(avant)
+    for (let i = 0; i < 80 && t.PH.gi.st !== 'done'; i++) await cliquer(['Jouer toute', 'Résoudre', '−1 pas', 'Reculer en', 'Événement appliqué', 'Fait'].find(x => bouton(x)))
+    expect(t.PH.gi.st).toBe('done')
+  })
+  it('résout une attaque du joueur avec une carte de tactique', async () => {
+    monter('A', '4'); Object.assign(t.PH, { day: 19, ph: 3, imp: t.impSide(1) === 'A' ? 1 : 2, gi: null }); t.K.A.hand.splice(0, 9, 24, 16); await nextTick()
+    const c = t.GS.attaquables()[0], l = principal().querySelector('select[aria-label="Hex attaqué"]')
+    l.value = c.hex; l.dispatchEvent(new Event('change')); await nextTick(); await nextTick()
+    const k = principal().querySelector('.chk input'); k.checked = true; k.dispatchEvent(new Event('change'))
+    const j = principal().querySelector('.joker select'); j.value = '0'; j.dispatchEvent(new Event('change')); await nextTick()
+    await cliquer('Attaquer ' + c.hex); expect(t.PH.cbt.tacA).toEqual(['Tank Battalion', 'Airpower']); expect(t.K.A.hand).toEqual([])
+    for (let i = 0; i < 20 && t.PH.cbt.st !== 'fini'; i++) await cliquer(bouton('S’arrêter') ? 'S’arrêter' : '−1 pas')
+    await cliquer('Combat terminé'); expect(t.PH.cbt).toBeNull()
   })
   it('laisse un objectif en place, puis applique l’événement du soutien', async () => {
     monter('A', '4'); t.PH.ost['5'] = 3; const q = t.S.find(q => t.byId[q.id].obj === '5'); Object.assign(q, { loc: 'map', hex: '1125' })

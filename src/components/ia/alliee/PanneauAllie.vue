@@ -8,6 +8,8 @@ import ImpulsionAllemande from './ImpulsionAllemande.vue'
 import CommandeAlliee from './CommandeAlliee.vue'
 import ActivationAlliee from './ActivationAlliee.vue'
 import CarteCombat from './CarteCombat.vue'
+import CombatEnCours from '../CombatEnCours.vue'
+import EtapesIA from '../EtapesIA.vue'
 
 const { t, PH, act } = useIA()
 const enImpulsion = computed(() => PH.ph === 3 && PH.imp > 0)
@@ -29,24 +31,26 @@ const ai = computed(() => PH.ai)
   <template v-if="!enImpulsion">
     <template v-if="PH.pend?.k !== 'disc' && !phaseInterdiction">
       <h3>{{ PH.ph < 0 ? 'Mise en place' : t.PHN[PH.ph] }}</h3>
-      <p>Le panneau dirige l’Allié pendant la phase de commandement : il tire les cartes de commandement et les cartes Action, et classe les unités par numéro de sélection. Vous déplacez les pions alliés sur la carte.</p>
+      <p>Pendant la phase de commandement, la table joue l’Allié : elle tire ses cartes, déplace ses unités, mène ses attaques et défend contre les vôtres. Vous gardez la main sur vos tactiques, vos pertes et vos retraites.</p>
     </template>
   </template>
   <template v-else>
-    <ImpulsionAllemande v-if="allemande" />
+    <template v-if="allemande"><CombatEnCours v-if="PH.cbt" /><EtapesIA /><ImpulsionAllemande /></template>
     <template v-else>
       <h3>Impulsion {{ PH.imp }} · alliée{{ PH.last ? ' (dernière du jour)' : '' }}</h3>
       <template v-if="!ai || ai.st === 'draw'">
-        <div class="acts"><button class="pri" @click="act.tirerCarte()">Tirer la carte de commandement alliée</button></div>
-        <p>La table applique la première commande de la carte qui s’applique : événement spécial, déploiement des réserves, réserves accélérées, remplacements, activation, puis événement (8.0).</p>
+        <p>La table applique la première commande de la carte qui s’applique : événement spécial, déploiement des réserves, réserves accélérées, remplacements, activation, puis événement (8.0). Un événement vous est laissé : son texte n’est pas dans la table.</p>
+        <EtapesIA />
       </template>
       <template v-else>
         <CarteCommandement v-if="ai.n != null" :n="ai.n" :sous="ai.second ? 'deuxième carte (8.2)' : ''" :mini="ai.st === 'act'" />
+        <EtapesIA />
+        <CombatEnCours v-if="PH.cbt" />
         <CommandeAlliee v-if="ai.st === 'cmd'" :key="ai.n + ':' + ai.i" />
         <ActivationAlliee v-else-if="ai.st === 'act'" />
         <template v-else-if="ai.st === 'done'">
           <div class="box ok">{{ ai.res }}</div>
-          <div v-if="ai.more" class="acts"><button class="pri" @click="act.deuxiemeCarte()">No Command : tirer une deuxième carte (8.2)</button></div>
+          <div v-if="ai.more" class="acts">No Command : « Étape suivante » tire une deuxième carte (8.2).</div>
           <p v-else>Cliquez « Fin de l’impulsion alliée » dans la barre.</p>
         </template>
       </template>

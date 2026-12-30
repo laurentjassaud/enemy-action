@@ -21,8 +21,11 @@ const coches = ref([...(r.value.R || [])])
       <div class="acts"><button class="pri" @click="act.evenementApplique()">Événement appliqué</button><button @click="act.passerCommande()">Impossible → commande suivante</button></div>
     </template>
 
-    <template v-else-if="c.k === 'rp'">
-      <b>{{ gs.cmdTxt(c) }}</b>
+    <template v-else-if="c.k !== 'one'">
+    <b>{{ gs.cmdTxt(c) }}</b>
+    <p>La table joue cette commande : cliquez « Étape suivante ».</p>
+    <details><summary>Jouer cette commande à la main</summary>
+    <template v-if="c.k === 'rp'">
       <p>Ordre décroissant des numéros (16.2). Les unités doivent tracer un ravitaillement de réserve.</p>
       <div class="ul"><LigneUnite v-for="s in R" :key="s.id" :s="s"><input v-model="coches" type="checkbox" :value="s.id" aria-label="Remplacer"></LigneUnite></div>
       <div class="acts"><button class="pri" @click="act.remplacements(coches)">Appliquer les remplacements</button><button @click="act.passerCommande()">Impossible → commande suivante</button></div>
@@ -34,14 +37,15 @@ const coches = ref([...(r.value.R || [])])
       <div class="acts"><button class="pri" @click="act.activationGaspillee()">Défausser la carte</button></div>
     </template>
     <template v-else-if="c.k === 'act'">
-      <b>{{ gs.cmdTxt(c) }}</b>
       <p v-if="centre">Centre : <b>{{ gs.short(centre) }}</b> en {{ centre.hex }}, {{ r.k }} unité(s) non entre crochets à 2 hex ou moins. Toutes les attaques bénéficient d’Artillery (12.35).</p>
       <p>{{ combien('map') }} unité(s) sur la carte, {{ combien('res') }} en réserve.</p>
       <div class="ul"><LigneUnite v-for="s in U" :key="s.id" :s="s" /></div>
       <div class="acts"><button class="pri" @click="act.activer()">Lancer l’activation</button></div>
     </template>
+    </details>
+    </template>
 
-    <template v-else-if="c.k === 'one'">
+    <template v-else>
       <b>Activer une unité au choix (6.3)</b>
       <p>Choisissez l’unité allemande ravitaillée la mieux placée ; elle se déplace selon 9.2 mais n’attaque pas.</p>
       <div class="acts"><button class="pri" @click="act.evenementApplique()">Fait</button><button @click="act.passerCommande()">Impossible</button></div>

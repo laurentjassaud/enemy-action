@@ -32,3 +32,9 @@ describe('solo allié (Allied Solo)', () => {
     expect(t.GS.hd('1106', '1406')).toBe(3)
   })
 })
+
+it('solo allemand : une carte d’armée laisse le choix de la tactique (13.32)', () => {
+  const t = creerTable({ mode: 'solo', side: 'G', scen: '4' }, null); t.demarrer(creerSoloAllemand)
+  t.K.G.hand.splice(0, 9, 39, 46); const l = t.GS.tactiquesG()
+  expect(l[0].l).toContain('Panzer Battalion'); expect(l[1].l).toEqual(['Assault Coordination'])
+})

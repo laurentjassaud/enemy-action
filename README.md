@@ -46,10 +46,14 @@ src/
   moteur/
     table.js              état et règles du jeu à deux joueurs (cartes, phases, victoire, jetons)
     soloAllemand.js       système allié des règles German Solo
+    iaAlliee.js           IA alliée du solo allemand : déploiements, cartes Action, attaques, défense, ravitaillement
+    iaAllemande.js        IA allemande du solo allié : cartes, objectifs, mouvement, attaques, défense, détachements
+    regles/               terrain, situation tactique (ZOC, communication, mouvement, brèche) et combat, sans effet sur l'état
     soloAllie.js          système allemand des règles Allied Solo
     donnees.js            assemblage des données par mode, URL des images
   composables/            fenêtres déplaçables, choix d'un pion à placer sur la carte, accès au moteur solo
   lib/                    hex (géométrie, distances, voisins), hasard (injectable), formats
+  lib/ponts.js            côtés d'hex franchis par un pont (flèche des marqueurs « Pont détruit »)
   data/                   cartes, jetons, pions et mises en place (JSON extraits des modules VASSAL)
   styles/table.css        feuille de style de la table
 public/img/               pions, cartes, jetons, plateaux (fichiers séparés)
@@ -57,6 +61,10 @@ tests/                    Vitest : géométrie, règles à deux joueurs, moteurs
 ```
 
 Les moteurs ne touchent pas au DOM : les composants affichent l'état réactif de `table.js`.
+En solo, `iaAlliee.js` (solo allemand) et `iaAllemande.js` (solo allié) jouent l'adversaire pas à pas et s'arrêtent
+quand une décision revient au joueur (tactique, pertes, retraite, événement) ; `tests/ia-parties-*.test.js` simule
+des parties des deux modes sur les cinq scénarios.
+
 Les moteurs solo exposent des fonctions de lecture (unités à afficher, cibles, textes) et un objet `actions`,
 que les composants de `components/ia/` appellent via `composables/ia.js`.
 

@@ -8,7 +8,7 @@ const airpower = computed(() => gs.cartesAirpower())
 
 <template>
   <h3>Phase de ravitaillement</h3>
-  <p>{{ PH.day >= 18 && !gs.sansDetachements ? '1. Génération des détachements (15.5) : chaque détachement et bourg allemand ravitaillés des deux côtés génère un détachement dans un hex de tenue vide à 2 hex, non adjacent à une unité alliée ; puis un détachement sur chaque hex Westwall vide atteint par les deux ravitaillements. ' : '' }}2. Ravitaillement des unités{{ PH.day >= 19 ? ' des deux camps' : ' alliées' }} (13.1) ; 3. marqueurs Low Supply → Out of Supply → Isolated (13.2).</p>
+  <p>La table a vérifié le ravitaillement {{ PH.day >= 19 ? 'des deux camps' : 'des unités alliées' }} et des barrages{{ PH.day >= 18 && !gs.sansDetachements ? ', après avoir généré les détachements allemands (15.5)' : '' }}. Le détail est dans le journal ci-dessous ; une pastille marque chaque unité mal ravitaillée (clic droit pour la retirer).</p>
   <h3>Interdiction aérienne (5.1)</h3>
   <div v-if="PH.interd" class="box ok">Interdiction jouée : la première impulsion allemande est sautée.</div>
   <template v-else>

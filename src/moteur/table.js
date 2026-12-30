@@ -5,6 +5,7 @@ import { reactive } from 'vue'
 import { donneesPour } from './donnees.js'
 import { IMGS } from './donnees.js'
 import { centre, hexEn } from '../lib/hex.js'
+import { pontsDe, pontVers } from '../lib/ponts.js'
 import { melanger, tirerAuHasard, hasard } from '../lib/hasard.js'
 import { PHASES } from '../lib/format.js'
 
@@ -43,7 +44,9 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   // ---------- état ----------
   const init = () => DATA.pieces.map((p, i) => ({ id: p.id, hex: p.hex, moved: false, dx: p.dx, dy: p.dy, o: i, loc: p.loc, day: p.day || null, lv: p.lv || 0 }))
   const S = reactive(init()), undo = reactive([])
-  { const s = lire('pieces'); if (s && s.length === S.length) remplacer(S, s) }
+  { const s = lire('pieces'); if (s && (s.length === S.length || (SOLO && s.every(q => byId[q.id])))) {   // partie d'avant la réserve de marqueurs : on la complète
+    const sauve = new Map(s.map(q => [q.id, q])); remplacer(S, S.map(q => sauve.get(q.id) || q))
+  } }
   const C = reactive(tasseNeuve(DATA))
   { const s = lire('chits'); if (s && s.cup && s.aside && s.cur) remplacer(C, s) }
   const K = reactive({}), PH = reactive({})
@@ -70,12 +73,12 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   /** Pose un pion dans un hex (glisser-déposer sur la carte). */
   const deplacer = (id, vers) => {
     const s = S.find(q => q.id === id); if (!s || !vers || vers === s.hex && s.loc === 'map') return false
-    undo.push({ id, hex: s.hex, o: s.o, dx: s.dx, dy: s.dy })
+    undo.push({ id, hex: s.hex, o: s.o, dx: s.dx, dy: s.dy, pont: s.pont })
     Object.assign(s, { hex: vers, moved: true, dx: 0, dy: 0, o: ordreMax() + 1 }); return true
   }
   /** Pose un pion de la carte dans une zone hors carte (éliminé, sorti, réserve). */
   const versZone = (id, zone, lbl) => {
-    const s = S.find(q => q.id === id); undo.push({ id, hex: s.hex, o: s.o, dx: s.dx, dy: s.dy, loc: 'map' })
+    const s = S.find(q => q.id === id); undo.push({ id, hex: s.hex, o: s.o, dx: s.dx, dy: s.dy, pont: s.pont, loc: 'map' })
     s.loc = zone; s.moved = false; s.place = null; note2(`${byId[id].name} → ${lbl}.`)
   }
   /** Déploie sur la carte un pion hors carte (réserve, OKW, von der Heydte, réserve de marqueurs). */
@@ -96,7 +99,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     const s = S.find(q => q.id === id); Object.assign(s, { loc: 'res', place: null, moved: false })
     remplacer(undo, undo.filter(u => u.id !== id)); GS.replier?.(s); note2(`${pname(s)} replacée dans la réserve.`); return true
   }
-  const annuler = () => { const u = undo.pop(); if (!u) return; const s = S.find(q => q.id === u.id); Object.assign(s, { hex: u.hex, o: u.o, dx: u.dx, dy: u.dy, moved: false, loc: u.loc || s.loc }) }
+  const annuler = () => { const u = undo.pop(); if (!u) return; const s = S.find(q => q.id === u.id); Object.assign(s, { hex: u.hex, o: u.o, dx: u.dx, dy: u.dy, pont: u.pont, moved: false, loc: u.loc || s.loc }) }
   const debloquer = () => { S.forEach(s => { s.moved = false; s.place = null }); undo.length = 0 }
   /** Clic droit : perte d'un pas ; avec Maj ou Alt, un pas regagné. */
   const changerPas = (id, regagner) => {
@@ -105,6 +108,26 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     const p = byId[s.id]; if (!p.st || p.st.length < 2) return
     const l = lvOf(s), nl = regagner ? Math.max(0, l - 1) : Math.min(p.st.length - 1, l + 1); if (nl === l) return
     s.lv = nl; note2(`${pname(s)} : ${nl > l ? 'perte d’un pas' : 'un pas regagné'} (clic droit : perdre un pas · Maj + clic droit : regagner).`)
+  }
+
+  // ---------- ponts détruits : la flèche du marqueur désigne le côté d'hex du pont ----------
+  const estPontDetruit = id => byId[id].img === 'Blown_Bridge.png'
+  /** Pont désigné (angle depuis l'est) : celui choisi, sinon celui du côté où le marqueur est décalé, sinon le premier de l'hex. */
+  const pontDesigne = s => pontsDe(s.hex).includes(s.pont) ? s.pont : pontVers(s.hex, s.dx, s.dy)
+  /** Rotation du marqueur en degrés ; sa flèche pointe vers le haut au repos. */
+  const rotationDe = s => { const a = estPontDetruit(s.id) ? pontDesigne(s) : null; return a === null ? 0 : (a + 90) % 360 }
+  /** Tourne la flèche vers le pont le plus proche d'un point de la carte. */
+  const viserPont = (id, x, y) => {
+    const s = S.find(q => q.id === id); if (!s || !estPontDetruit(id) || s.loc !== 'map') return
+    const [cx, cy] = center(s.hex), a = pontVers(s.hex, x - cx, y - cy)
+    if (a === null) note2(`Aucun pont en ${s.hex} : la flèche du marqueur ne désigne rien.`); else s.pont = a
+  }
+  /** Clic droit sur un pont détruit : passe au pont suivant de l'hex. */
+  const pontSuivant = id => {
+    const s = S.find(q => q.id === id), l = pontsDe(s.hex)
+    if (!l.length) note2(`Aucun pont en ${s.hex}.`)
+    else if (l.length === 1) note2(`Un seul pont en ${s.hex} : la flèche le désigne déjà.`)
+    else s.pont = l[(l.indexOf(pontDesigne(s)) + 1) % l.length]
   }
 
   // ---------- jetons de combat ----------
@@ -340,7 +363,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   const table = {
     PR, SOLO, ASOLO, DATA, SC, SCN, G, MW, MH, CARD, CH, IMGS, byId, PHN,
     S, K, PH, C, undo, ui,
-    lvOf, imgOf, pname, center, hexAt, deplacer, versZone, deployer, vientDArriver, peutReplacer, replacer, annuler, debloquer, changerPas,
+    lvOf, imgOf, pname, center, hexAt, deplacer, versZone, deployer, vientDArriver, peutReplacer, replacer, annuler, debloquer, changerPas, estPontDetruit, rotationDe, viserPont, pontSuivant,
     viderTasse, caseJeton, piocherJeton, finCombat, remplirTasse,
     handLim, shuffle, pickRand, fuelOut, initCards, dayPrep, completerMain, changerCamp, defausserDeMain,
     actOf, matches, highlight, jouerCarte, defausserJouee,

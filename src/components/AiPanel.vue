@@ -13,7 +13,7 @@ const fen = ref(null), tete = ref(null)
 const { style } = useFenetreMobile(fen, tete, { marge: 120, libererDroite: true })
 const mode = t.ASOLO
   ? { nom: 'IA allemande', outils: 'Outils : défense allemande, marqueurs, dés', Panneau: PanneauAllemand, Outils: OutilsAllemands, lignes: Infinity }
-  : { nom: 'IA alliée', outils: 'Outils : carte de combat, dés et tests', Panneau: PanneauAllie, Outils: OutilsAllies, lignes: 14 }
+  : { nom: 'IA alliée', outils: 'Outils : marqueurs, carte de combat, dés', Panneau: PanneauAllie, Outils: OutilsAllies, lignes: 40 }
 const journal = computed(() => (p.PH.alog || []).slice(0, mode.lignes))
 </script>
 
