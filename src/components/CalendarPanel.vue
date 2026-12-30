@@ -1,9 +1,9 @@
 <script setup>
-// Calendrier : piste des jours et des PV, renforts du jour, réserves, OKW, von der Heydte, éliminées, sorties.
+// Calendrier : piste des jours et des PV, réserves des deux camps, OKW, von der Heydte, éliminées, sorties.
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { usePartie } from '../stores/partie.js'
 import { useFenetreMobile } from '../composables/fenetre.js'
-import { debutDeploiement, glisse } from '../composables/glisser.js'
+import { choisirPion, annulerChoix, glisse } from '../composables/glisser.js'
 import JourCalendrier from './JourCalendrier.vue'
 
 const p = usePartie(), t = p.t
@@ -38,49 +38,48 @@ const surPiste = computed(() => {
   if (c.box) { const tm = c.tm || [d === 16 ? 110 : c.box[0] - 50, c.box[1] + (d === 16 ? 2 : -10)]; put(t.IMGS[t.DATA.track.turn], tm[0], tm[1], 70, 'Marqueur du jour', 'jour') }
   return out
 })
-const duJour = computed(() => p.S.filter(s => s.loc === 'cal' && s.day === jour.value))
-const plusTard = computed(() => p.S.filter(s => s.loc === 'cal' && s.day > jour.value).length)
 const regle = (a, b) => t.SOLO ? b : a
 const ZONES = computed(() => [
-  { z: 'res', titre: `Unités en réserve · glissez-les sur la carte pour les déployer (${regle('11.1', '7.1 · 9.1')})`, lbl: 'réserve', depot: true, glisser: true, vide: 'Aucune unité en réserve.' },
-  { z: 'okw', titre: 'Réserve OKW', glisser: true, vide: 'Vide.' },
-  { z: 'vdh', titre: 'Von der Heydte · glissez l’unité sur la carte quand l’événement est joué', glisser: true, vide: 'Vide.' },
+  { z: 'res', camp: 'G', titre: `Réserve allemande · cliquez une unité, puis un hex de la carte (${regle('11.1', '7.1 · 9.1')})`, lbl: 'réserve', depot: true, choisir: true, vide: 'Aucune unité allemande en réserve.' },
+  { z: 'res', camp: 'A', titre: `Réserve alliée · cliquez une unité, puis un hex de la carte (${regle('11.1', '7.1 · 9.1')})`, lbl: 'réserve', depot: true, choisir: true, vide: 'Aucune unité alliée en réserve.' },
+  { z: 'okw', titre: 'Réserve OKW · cliquez une unité, puis un hex de la carte', choisir: true, vide: 'Vide.' },
+  { z: 'vdh', titre: 'Von der Heydte · quand l’événement est joué, cliquez l’unité, puis un hex de la carte', choisir: true, vide: 'Vide.' },
   { z: 'elim', titre: 'Unités éliminées · glissez-y un pion depuis la carte', lbl: 'éliminée', depot: true, vide: 'Glissez ici un pion de la carte pour l’éliminer.' },
   { z: 'exit', titre: `Unités sorties de la carte (${regle('7.8', '11.9')})`, lbl: 'sortie de la carte', depot: true, vide: 'Glissez ici une unité allemande qui quitte la carte (7.8).' },
 ])
-const dans = z => p.S.filter(s => s.loc === z)
+const campDe = s => t.byId[s.id].fm?.sd === 'G' ? 'G' : 'A'
+const dans = Z => p.S.filter(s => s.loc === Z.z && (!Z.camp || campDe(s) === Z.camp))
 const court = s => t.pname(s).replace(/^(Allemand|US|Britannique) – /, '')
 const retardee = (z, s) => z === 'res' && s.day && jour.value >= 18 && s.day <= jour.value - 2 && t.byId[s.id].fm.sd === 'G' ? `retardée (${regle('11.3', '7.3')})` : ''
 const okwVisible = computed(() => p.S.some(s => s.loc === 'okw') && !p.PH.okw)
 const okwTexte = computed(() => p.PH.okw ? `Réserve OKW libérée : ses unités arrivent le ${p.PH.okw}, ses 4 cartes entrent en jeu ce jour-là (${regle('11.4', '7.4')}).` : `Libérez-la quand une unité allemande ravitaillée est adjacente à la Meuse ou au-delà pendant la phase des réserves (${regle('11.4', '7.4')}).`)
 
-const echap = e => { if (e.key === 'Escape') p.ui.calOuvert = false }
+const echap = e => { if (e.key !== 'Escape') return; if (glisse.depl) annulerChoix(); else p.ui.calOuvert = false }
 let ro
 onMounted(() => { addEventListener('keydown', echap); ro = new ResizeObserver(mesurer); ro.observe(piste.value); mesurer() })
 onBeforeUnmount(() => { removeEventListener('keydown', echap); ro?.disconnect() })
 </script>
 
 <template>
-  <div id="cal" ref="fen" role="dialog" aria-labelledby="calt" :class="{ open: p.ui.calOuvert, ghost: !!glisse.depl }" :style="styleFen">
+  <div id="cal" ref="fen" role="dialog" aria-labelledby="calt" :class="{ open: p.ui.calOuvert, choix: !!glisse.depl }" :style="styleFen">
     <div id="calh" ref="tete"><h2 id="calt">Calendrier · décembre 1944</h2><button id="calx" aria-label="Fermer" @click="p.ui.calOuvert = false">×</button></div>
     <div id="calb2">
       <div id="track" ref="piste"><img class="bd" id="trkimg" :src="p.images.piste" alt="Calendrier et piste des PV allemands" draggable="false" @load="mesurer">
         <img v-for="u in surPiste" :key="u.cle" class="u" :src="u.src" :alt="u.alt" :style="u.style">
       </div>
       <h3>Le jour en cours</h3><JourCalendrier v-if="resumeJour" id="calday" :resume="resumeJour" />
-      <h3>Renforts du jour (sur le calendrier)</h3>
-      <div class="res" id="rcal">
-        <div v-for="s in duJour" :key="s.id" class="rc wait"><img :src="t.IMGS[t.imgOf(s)]" :data-id="s.id" :alt="t.pname(s)" draggable="false">{{ court(s) }}</div>
-        <span v-if="!duJour.length" class="none">Aucun renfort en attente pour ce jour.</span>
-      </div>
-      <p class="later" id="rlater">{{ plusTard ? `${plusTard} autre(s) renfort(s) attendu(s) les jours suivants (voir le calendrier ci-dessus).` : '' }}</p>
-      <template v-for="Z in ZONES" :key="Z.z">
+      <template v-for="Z in ZONES" :key="Z.z + (Z.camp || '')">
         <h3>{{ Z.titre }}</h3>
-        <div class="res" :id="'r' + Z.z" :data-zone="Z.depot ? Z.z : null" :data-lbl="Z.lbl">
-          <div v-for="s in dans(Z.z)" :key="s.id" class="rc" :class="{ wait: Z.z === 'elim' || Z.z === 'exit' }">
-            <img :src="t.IMGS[t.imgOf(s)]" :data-id="s.id" :alt="t.pname(s)" draggable="false" @pointerdown="Z.glisser && debutDeploiement($event, s.id, t.IMGS[t.imgOf(s)])">{{ court(s) }}<em v-if="retardee(Z.z, s)">{{ retardee(Z.z, s) }}</em>
+        <div class="res" :id="'r' + Z.z + (Z.camp || '')" :data-zone="Z.depot ? Z.z : null" :data-lbl="Z.lbl">
+          <template v-if="Z.choisir">
+            <button v-for="s in dans(Z)" :key="s.id" class="rc choix" :disabled="t.vientDArriver(s)" :title="t.vientDArriver(s) ? 'Arrivée aujourd’hui du calendrier : pas encore disponible' : 'Cliquez, puis cliquez un hex de la carte'" @click="choisirPion($event, s, t.IMGS[t.imgOf(s)])">
+              <img :src="t.IMGS[t.imgOf(s)]" :alt="t.pname(s)" draggable="false">{{ court(s) }}<em v-if="retardee(Z.z, s)">{{ retardee(Z.z, s) }}</em>
+            </button>
+          </template>
+          <div v-for="s in Z.choisir ? [] : dans(Z)" :key="s.id" class="rc" :class="{ wait: Z.z === 'elim' || Z.z === 'exit' }">
+            <img :src="t.IMGS[t.imgOf(s)]" :data-id="s.id" :alt="t.pname(s)" draggable="false">{{ court(s) }}<em v-if="retardee(Z.z, s)">{{ retardee(Z.z, s) }}</em>
           </div>
-          <span v-if="!dans(Z.z).length" class="none">{{ Z.vide }}</span>
+          <span v-if="!dans(Z).length" class="none">{{ Z.vide }}</span>
         </div>
         <p v-if="Z.z === 'okw'" class="later"><span id="okwtxt">{{ okwTexte }}</span> <button v-if="okwVisible" id="okwrel" class="mbtn2" @click="t.libererOKW()">Libérer la réserve OKW</button></p>
       </template>

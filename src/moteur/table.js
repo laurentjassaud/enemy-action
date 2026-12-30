@@ -76,17 +76,28 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   /** Pose un pion de la carte dans une zone hors carte (éliminé, sorti, réserve). */
   const versZone = (id, zone, lbl) => {
     const s = S.find(q => q.id === id); undo.push({ id, hex: s.hex, o: s.o, dx: s.dx, dy: s.dy, loc: 'map' })
-    s.loc = zone; s.moved = false; note2(`${byId[id].name} → ${lbl}.`)
+    s.loc = zone; s.moved = false; s.place = null; note2(`${byId[id].name} → ${lbl}.`)
   }
   /** Déploie sur la carte un pion hors carte (réserve, OKW, von der Heydte, réserve de marqueurs). */
   const deployer = (id, h) => {
     const s = S.find(q => q.id === id); if (!s || !h) return
-    Object.assign(s, { loc: 'map', hex: h, dx: 0, dy: 0, moved: false, o: ordreMax() + 1 })
+    Object.assign(s, { place: s.loc === 'res' ? cleImpulsion() : null, loc: 'map', hex: h, dx: 0, dy: 0, moved: false, o: ordreMax() + 1 })
     note2(byId[s.id].mk ? `${pname(s)} : marqueur placé en ${h}.` : `${pname(s)} déployée en ${h}.`)
     if (ASOLO && GS.dep) GS.dep(s)
   }
+  /** Unité passée du calendrier à la réserve aujourd'hui : elle ne peut pas encore être déployée depuis le calendrier. */
+  const vientDArriver = s => s.loc === 'res' && (s.arr ?? s.day) === PH.day
+  /** Repère de l'impulsion en cours : une unité sortie de la réserve peut y revenir tant qu'il n'a pas changé. */
+  const cleImpulsion = () => `${PH.day}/${PH.ph}/${PH.imp}`
+  const peutReplacer = id => { const s = S.find(q => q.id === id); return !!s && s.loc === 'map' && !!s.place && s.place === cleImpulsion() }
+  /** Ramène dans la réserve une unité qui vient d'en être déployée. */
+  const replacer = id => {
+    if (!peutReplacer(id)) return false
+    const s = S.find(q => q.id === id); Object.assign(s, { loc: 'res', place: null, moved: false })
+    remplacer(undo, undo.filter(u => u.id !== id)); GS.replier?.(s); note2(`${pname(s)} replacée dans la réserve.`); return true
+  }
   const annuler = () => { const u = undo.pop(); if (!u) return; const s = S.find(q => q.id === u.id); Object.assign(s, { hex: u.hex, o: u.o, dx: u.dx, dy: u.dy, moved: false, loc: u.loc || s.loc }) }
-  const debloquer = () => { S.forEach(s => { s.moved = false }); undo.length = 0 }
+  const debloquer = () => { S.forEach(s => { s.moved = false; s.place = null }); undo.length = 0 }
   /** Clic droit : perte d'un pas ; avec Maj ou Alt, un pas regagné. */
   const changerPas = (id, regagner) => {
     let s = S.find(q => q.id === id)
@@ -228,7 +239,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     if (SOLO && GS.enter()) return
     const d = PH.day
     if (PH.ph === 0) {
-      let n = 0; S.forEach(s => { if (s.loc === 'cal' && s.day === d) { s.loc = 'res'; n++ } })
+      let n = 0; S.forEach(s => { if (s.loc === 'cal' && s.day === d) { s.loc = 'res'; s.arr = d; n++ } })
       const late = d >= 18 ? S.filter(s => s.loc === 'res' && s.day && s.day <= d - 2).length : 0
       note2(`${n} renfort(s) du ${d} passent en réserve.` + (late ? ` ${late} réserve(s) retardée(s) peuvent être déployées sans carte, l’Allemand en premier (11.3).` : '') + (PH.okw === d ? ' La réserve OKW arrive en réserve aujourd’hui.' : '')); return
     }
@@ -309,7 +320,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   const table = {
     PR, SOLO, ASOLO, DATA, SC, SCN, G, MW, MH, CARD, CH, IMGS, byId, PHN,
     S, K, PH, C, undo, ui,
-    lvOf, imgOf, pname, center, hexAt, deplacer, versZone, deployer, annuler, debloquer, changerPas,
+    lvOf, imgOf, pname, center, hexAt, deplacer, versZone, deployer, vientDArriver, peutReplacer, replacer, annuler, debloquer, changerPas,
     viderTasse, caseJeton, piocherJeton, finCombat, remplirTasse,
     handLim, shuffle, pickRand, fuelOut, initCards, dayPrep, completerMain, changerCamp, defausserDeMain,
     actOf, matches, highlight, jouerCarte, defausserJouee,

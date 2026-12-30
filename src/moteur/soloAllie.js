@@ -99,7 +99,7 @@ const prep=(D,d)=>{const P=D.A,c=DATA.cal[d];
   return `Allié : ${P.deck.length} cartes en pioche${enter.length?` (${enter.length} nouvelle(s))`:''} · Allemand : ${G.deck.length} cartes${fade.length?` après ${fade.length} défausse(s)`:''}`};
 const lim=()=>PH?DATA.cal[PH.day].h:4;
 // Army Group B : réserves et cartes de renfort (8.2)
-const release=()=>{const d=PH.day,G=K.G;let n=0;S.forEach(s=>{if(s.loc==='cal'&&isG(s)&&s.day<=d){s.loc='res';n++}});
+const release=()=>{const d=PH.day,G=K.G;let n=0;S.forEach(s=>{if(s.loc==='cal'&&isG(s)&&s.day<=d){s.loc='res';s.arr=d;n++}});
   const rc=G.future.filter(c=>CARD[c].date<=d);G.future=G.future.filter(c=>CARD[c].date>d);G.deck.push(...rc);shuffle(G.deck);layout();
   log(`Army Group B (8.2) : ${n} unité(s) allemande(s) du calendrier en réserve, ${rc.length} carte(s) de renfort mélangée(s) dans la pioche${rc.length?` (${rc.join(', ')})`:''}.`);return {n,rc}};
 const drawG=()=>{const n=K.G.deck.pop();if(n===61)release();return n};
@@ -214,7 +214,7 @@ const marg=(c,r)=>{const m=r-c.dm,R=c.ratio,o=c.o;if(m<=0)return [true,'0 ou moi
 // ---------- phases ----------
 const enter=()=>{const d=PH.day,c=DATA.cal[d];
   if(d===16&&PH.ph<3){PH.ph=3;PH.imp=1;startImp();return true}
-  if(PH.ph===0){let n=0;S.forEach(s=>{if(s.loc==='cal'&&isA(s)&&s.day===d){s.loc='res';n++}});layout();
+  if(PH.ph===0){let n=0;S.forEach(s=>{if(s.loc==='cal'&&isA(s)&&s.day===d){s.loc='res';s.arr=d;n++}});layout();
     const late=d>=18?S.filter(s=>s.loc==='res'&&isA(s)&&s.day&&s.day<=d-2).length:0;
     const meuse=!PH.okw&&S.some(s=>s.loc==='okw');
     note2(`Phase des réserves : ${n} renfort(s) allié(s) du ${d} passent dans la case des réserves ; les renforts allemands restent sur le calendrier jusqu’à la carte Army Group B (8.2).`+(late?` ${late} réserve(s) alliée(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(meuse?' Si une unité allemande est adjacente à la Meuse ou au-delà, libérez la réserve OKW (9.8, bouton du calendrier).':''));return true}
@@ -293,6 +293,7 @@ const setup=()=>{Object.assign(PH,{alog:[],dice:[],gi:null,last:false,np:0,ost:{
     PH.su=dealSetup();PH.suDone=false;
     PH.log=`Mise en place de ${SCN.name} (solo allié) : ${PH.su.reduce((t,x)=>t+x.p.length,0)} cartes de mise en place tirées, ${K.G.deck.length} cartes allemandes en pioche et ${K.G.dis.length} en défausse. Ajustez les positions selon les cartes de mise en place du panneau, puis « Commencer le 16 décembre ».`}};
 const dep=s=>{const A=A_();if(A&&isG(s))A.dep[s.id]=1};
+const replier=s=>{const A=A_();if(A)delete A.dep[s.id]};
 
 // ---------- lecture pour le panneau (composants Vue de components/ia/allemande) ----------
 const unite=id=>S.find(q=>q.id===id);
@@ -425,7 +426,7 @@ const actions={
   meuseAtteinte(oui){PH.meuse=oui},
   lancerDe(){const r=d10();dice(r,'Dé',String(r))},
 };
-return {init,prep,lim,setup,enter,next,newDay,bar,played,verdict:verd,jourCalendrier,okwrel,dep,hd,nb,ctrOf,activeSet,atkCalc,rollObj,startG,drawT,
+return {init,prep,lim,setup,enter,next,newDay,bar,played,verdict:verd,jourCalendrier,okwrel,dep,replier,hd,nb,ctrOf,activeSet,atkCalc,rollObj,startG,drawT,
   actifs,etat,centrer:focus,actions,ETAPES:ST,SETUP,sansDetachements:noDet,
   unite,unites,ligne,short,two,sel,str,asc,dr,lbl,cmdTxt,commandes,tactiques:gtac,rapport:fmtR,division,actives:actU,surCarte,
   cartesAirpower,barrages,objectifsArmee,objectifsCorps,mouvement,noteMouvement,aBouge,releve,attaque,reservesPlacables,retours,hexAmeliorables,hexDisperses,reserveMarqueurs}}

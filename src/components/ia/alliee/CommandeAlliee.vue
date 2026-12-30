@@ -26,7 +26,7 @@ const coches = ref([...(r.value.R || [])])
       <div class="acts"><button class="pri" @click="act.reservesDeployees()">Oui, unité(s) redéployée(s)</button><button @click="act.passerCommande('aucune unité hors contact')">Non → commande suivante</button></div>
     </template>
     <template v-else-if="c.k === 'dep'">
-      <b>Déployer les réserves (9.1, 9.2)</b> · une à une, {{ R.some(gs.estStrategique) ? 'réserves stratégiques d’abord (9.41), puis ' : '' }}par numéro de sélection croissant. Glissez chaque pion sur la carte.
+      <b>Déployer les réserves (9.1, 9.2)</b> · une à une, {{ R.some(gs.estStrategique) ? 'réserves stratégiques d’abord (9.41), puis ' : '' }}par numéro de sélection croissant. Cliquez chaque pion, puis un hex de la carte.
       <p v-if="PH.day === 16"><b>16 décembre</b> : une seule unité au plus (4.13). Méthode A seulement.</p>
       <p v-else-if="PH.day === 17">Méthode A seulement (jusqu’au 17).</p>
       <p v-else>Ordre : méthode A pour la case des réserves, puis unités hors contact par la méthode A, puis méthode B pour les réserves restantes.</p>

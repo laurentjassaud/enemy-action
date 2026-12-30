@@ -25,12 +25,13 @@ src/
   App.vue                 assemblage des panneaux, classes du <body>
   components/
     MapBoard.vue          carte : déplacement, zoom, pions glissables, cartes jouées, dépôt dans les zones
+    MenuPion.vue          clic droit sur une unité tout juste déployée : la replacer dans la réserve
     HexTooltip.vue        bulle d'aide de l'hex survolé
     PhaseBar.vue          jour, phase, impulsion, PV, commandes
     CardDock.vue          pioche, main, défausses, glisser vers la défausse, double-clic pour jouer
     CardPreview.vue       aperçu agrandi d'une carte
     ChitModal.vue         jetons de combat (tasse, jeton bleu, mise de côté)
-    CalendarPanel.vue     calendrier, renforts, réserves, OKW, von der Heydte, éliminées, sorties
+    CalendarPanel.vue     calendrier, réserve allemande, réserve alliée, OKW, von der Heydte, éliminées, sorties
     JourCalendrier.vue    résumé du jour en cours dans le calendrier
     CoverScreen.vue       couverture : mode, camp, scénario
     AiPanel.vue           panneau de l'IA solo : fenêtre, outils, journal
@@ -46,7 +47,7 @@ src/
     soloAllemand.js       système allié des règles German Solo
     soloAllie.js          système allemand des règles Allied Solo
     donnees.js            assemblage des données par mode, URL des images
-  composables/            fenêtres déplaçables, glisser une unité vers la carte, accès au moteur solo
+  composables/            fenêtres déplaçables, choix d'un pion à placer sur la carte, accès au moteur solo
   lib/                    hex (géométrie, distances, voisins), hasard (injectable), formats
   data/                   cartes, jetons, pions et mises en place (JSON extraits des modules VASSAL)
   styles/table.css        feuille de style de la table

@@ -2,20 +2,20 @@
 // Outils du solo allié : défense allemande, réserve de marqueurs, dépôts de carburant, dés.
 import { computed, ref } from 'vue'
 import { useIA } from '../../../composables/ia.js'
-import { debutDeploiement } from '../../../composables/glisser.js'
+import { choisirPion, glisse } from '../../../composables/glisser.js'
 
 const { PH, IMGS, gs, act } = useIA()
 const hex = ref('')
 const marqueurs = computed(() => gs.reserveMarqueurs())
 const JOURS = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
-function bas(e, x) { if (x.q) debutDeploiement(e, x.q.id, IMGS[x.img]) }
+function choisir(e, x) { if (x.q) choisirPion(e, x.q, IMGS[x.img]) }
 </script>
 
 <template>
   <div class="dice"><label>Défense allemande : hex attaqué <input v-model="hex" size="5" placeholder="0812" inputmode="numeric"></label><button @click="act.defense(hex)">Tirer la carte allemande</button></div>
   <h3>Réserve de marqueurs</h3>
-  <p class="sub">Glissez un marqueur sur la carte ; glissez un marqueur de la carte sur la zone pointillée pour le rendre.</p>
-  <div class="pal"><img v-for="x in marqueurs" :key="x.img" :src="IMGS[x.img]" :alt="x.lbl" :title="x.lbl + (x.q ? '' : ' (épuisé)')" :class="{ vide: !x.q }" draggable="false" @pointerdown="bas($event, x)"></div>
+  <p class="sub">Cliquez un marqueur, puis un hex de la carte ; glissez un marqueur de la carte sur la zone pointillée pour le rendre.</p>
+  <div class="pal"><img v-for="x in marqueurs" :key="x.img" :src="IMGS[x.img]" :alt="x.lbl" :title="x.lbl + (x.q ? '' : ' (épuisé)')" :class="{ vide: !x.q, choisi: x.q && glisse.depl?.id === x.q.id }" draggable="false" @click="choisir($event, x)"></div>
   <div class="drop" data-zone="pool" data-lbl="réserve de marqueurs">Rendre un marqueur ici</div>
   <h3>Dépôts de carburant (13.52)</h3>
   <p class="sub">Jours du calendrier portant un dépôt (pas de contrôle de carburant ce jour-là) :</p>

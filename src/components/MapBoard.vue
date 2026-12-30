@@ -1,11 +1,12 @@
 <script setup>
 // Carte du jeu : déplacement de la vue, zoom, pions glissables, cartes jouées, bulle d'aide par hex.
-import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, reactive, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import gsap from 'gsap'
 import { usePartie } from '../stores/partie.js'
 import { useCamera } from '../stores/camera.js'
-import { glisse } from '../composables/glisser.js'
+import { glisse, annulerChoix } from '../composables/glisser.js'
 import HexTooltip from './HexTooltip.vue'
+import MenuPion from './MenuPion.vue'
 
 const p = usePartie(), cam = useCamera(), t = p.t
 const vue = ref(null)
@@ -42,6 +43,8 @@ function bas(e) {
   if (e.button !== 0 && e.pointerType === 'mouse') return
   ptrs.set(e.pointerId, [e.clientX, e.clientY])
   if (ptrs.size === 2) { act.value = { type: 'pinch', d: dist(), s0: cam.T.s }; return }
+  // un pion est choisi : le clic désigne un hex, le glisser déplace la vue
+  if (glisse.depl) { vue.value.setPointerCapture(e.pointerId); act.value = { type: 'pan', choix: true, x: e.clientX, y: e.clientY, tx: cam.T.x, ty: cam.T.y }; return }
   const pcd = e.target.closest('.pcard')
   if (pcd) {
     const n = +pcd.dataset.n
@@ -80,6 +83,7 @@ function bouge(e) {
 function haut(e) {
   ptrs.delete(e.pointerId); glisse.hl = null
   const a = act.value; act.value = null; if (!a) return
+  if (a.choix) { if (e.type === 'pointerup' && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) placerChoix(e); return }
   if (a.type === 'card') { if (!a.go) t.highlight(p.ui.selCard === a.q.n ? null : a.q.n); return }
   if (a.type !== 'piece' || !a.go) return
   const dz = document.elementFromPoint(e.clientX, e.clientY), zone = dz && dz.closest('[data-zone]')
@@ -88,22 +92,38 @@ function haut(e) {
   if (vers && vers !== a.from) t.deplacer(a.s.id, vers)
 }
 function molette(e) { cam.zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY) }
-function menu(e) { const el = e.target.closest('.pc'); if (!el) return; e.preventDefault(); t.changerPas(el.dataset.id, e.shiftKey || e.altKey); tip.hex = null }
+/** Dépose dans l'hex cliqué le pion choisi hors de la carte. */
+function placerChoix(e) {
+  const h = hexSous(e.clientX, e.clientY); if (!h || !glisse.depl) return
+  const { id } = glisse.depl; annulerChoix(); t.deployer(id, h)
+}
+const nomChoisi = computed(() => { const s = glisse.depl && p.S.find(q => q.id === glisse.depl.id); return s ? t.pname(s) : '' })
+watch(() => glisse.depl && p.S.find(q => q.id === glisse.depl.id)?.loc !== glisse.depl.loc, parti => { if (parti) annulerChoix() })
+
+// clic droit : perte d'un pas ; pour une unité qui vient de sortir de la réserve, un menu
+const menuPion = ref(null)
+/** Unité visée : le pion lui-même ou, sous un marqueur, l'unité du dessus de la pile. */
+const uniteVisee = id => {
+  if (!t.byId[id].mk) return id
+  const h = p.S.find(q => q.id === id).hex
+  return p.S.filter(q => q.loc === 'map' && q.hex === h && !t.byId[q.id].mk).sort((a, b) => b.o - a.o)[0]?.id
+}
+function menu(e) {
+  if (glisse.depl) { e.preventDefault(); annulerChoix(); return }
+  const el = e.target.closest('.pc'); if (!el) return
+  e.preventDefault(); tip.hex = null
+  const regagner = e.shiftKey || e.altKey, id = uniteVisee(el.dataset.id)
+  if (!regagner && id && t.peutReplacer(id)) menuPion.value = { id, x: e.clientX, y: e.clientY }
+  else t.changerPas(el.dataset.id, regagner)
+}
 function sortie() { tip.hex = null }
 
-// déploiement depuis les réserves ou le panneau de l'IA : suivi global du pointeur
+// le pion choisi suit le pointeur, l'hex visé est surligné
 function deplBouge(e) {
   if (!glisse.depl) return
   Object.assign(glisse.depl, { x: e.clientX, y: e.clientY })
   const el = document.elementFromPoint(e.clientX, e.clientY)
   glisse.hl = el && el.closest('#view') ? hexSous(e.clientX, e.clientY) : null
-}
-function deplHaut(e) {
-  if (!glisse.depl) return
-  const { id } = glisse.depl; glisse.depl = null; glisse.hl = null
-  const el = document.elementFromPoint(e.clientX, e.clientY)
-  if (!el || !el.closest('#view')) return
-  const [wx, wy] = cam.toWorld(e.clientX, e.clientY); t.deployer(id, t.hexAt(wx, wy))
 }
 
 // centrer la vue sur un pion (panneau de l'IA) et le faire briller
@@ -116,8 +136,8 @@ t.centrerSur = id => {
 defineExpose({ centreVue: () => cam.toWorld(innerWidth / 2, innerHeight / 2 - 60) })
 
 const redim = () => { if (cam.T.s < cam.fitS()) cam.fit() }
-onMounted(() => { addEventListener('pointermove', deplBouge); addEventListener('pointerup', deplHaut); addEventListener('pointercancel', deplHaut); addEventListener('resize', redim) })
-onBeforeUnmount(() => { removeEventListener('pointermove', deplBouge); removeEventListener('pointerup', deplHaut); removeEventListener('pointercancel', deplHaut); removeEventListener('resize', redim) })
+onMounted(() => { addEventListener('pointermove', deplBouge); addEventListener('resize', redim) })
+onBeforeUnmount(() => { removeEventListener('pointermove', deplBouge); removeEventListener('resize', redim) })
 </script>
 
 <template>
@@ -136,5 +156,7 @@ onBeforeUnmount(() => { removeEventListener('pointermove', deplBouge); removeEve
   </div>
   <div id="info">Hex <b id="hx">{{ survol }}</b> · <span id="mv">{{ nbDeplaces }}</span> pion(s) déplacé(s) · zoom <span id="zm">{{ Math.round(cam.T.s * 100) }}</span> %</div>
   <HexTooltip v-if="!act && !glisse.depl" :hex="tip.hex" :x="tip.x" :y="tip.y" />
+  <MenuPion v-if="menuPion" v-bind="menuPion" :key="menuPion.id" @fermer="menuPion = null" />
+  <div v-if="glisse.depl" id="choix" role="status">Cliquez l’hex où placer <b>{{ nomChoisi }}</b> <button @click="annulerChoix()">Annuler (Échap)</button></div>
   <img id="rdrag" alt="" :src="glisse.depl?.src" :style="glisse.depl ? { display: 'block', left: glisse.depl.x - 40 + 'px', top: glisse.depl.y - 40 + 'px' } : {}">
 </template>

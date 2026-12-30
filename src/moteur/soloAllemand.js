@@ -125,7 +125,7 @@ const maxCV=()=>Math.max(...K.G.hand.map(n=>CARD[n].cv));
 
 // ---------- phases ----------
 const enter=()=>{const d=PH.day,c=DATA.cal[d];
-  if(PH.ph===0){let n=0;S.forEach(s=>{if(s.loc==='cal'&&s.day===d){s.loc='res';n++}});layout();
+  if(PH.ph===0){let n=0;S.forEach(s=>{if(s.loc==='cal'&&s.day===d){s.loc='res';s.arr=d;n++}});layout();
     const late=d>=18?S.filter(s=>s.loc==='res'&&s.day&&s.day<=d-2&&isG(s)).length:0;
     note2(`${n} renfort(s) du ${d} passent dans les cases de réserve.`+(late?` ${late} réserve(s) allemande(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(PH.okw===d?' La réserve OKW arrive aujourd’hui (7.4).':''));return true}
   if(PH.ph===1){let msg='';if(!PH.prepDay||PH.prepDay<d)msg=prep(K,d);else msg=`Allemand : ${K.G.deck.length+K.G.hand.length} cartes · commandement allié : ${K.A.deck.length} · cartes Action : ${K.X.deck.length}`;
@@ -248,7 +248,7 @@ const actions={
   placerXXX(){let k=0;for(const s of unites(PH.ai.r.R)){const m=pname(s).match(/– ([^ ]+) \(/),hx=m&&DATA.xxxh[m[1]];
       if(hx){Object.assign(s,{loc:'map',hex:hx,dx:0,dy:0,moved:false,o:Math.max(...S.map(q=>q.o))+1});k++}}
     finish(`XXX Corps : ${k} unité(s) placée(s) aux hexes fixes (9.61).`)},
-  accelererReserves(){const R=unites(PH.ai.r.R);for(const s of R)s.loc='res';
+  accelererReserves(){const R=unites(PH.ai.r.R);for(const s of R){s.loc='res';if(K.G.deck.length>2)s.arr=PH.day} // 9.51 : sinon déploiement immédiat
     finish(`Réserves accélérées : ${R.length} unité(s) dans la case des réserves${K.G.deck.length<=2?', à déployer aussitôt (9.51)':''}.`)},
   /** @param {string[]} ids unités cochées, qui regagnent un pas */
   remplacements(ids){let k=0;for(const s of unites(ids))if(lvOf(s)>0){s.lv=lvOf(s)-1;k++}finish(`Remplacements : ${k} pas regagné(s) (17.2).`)},

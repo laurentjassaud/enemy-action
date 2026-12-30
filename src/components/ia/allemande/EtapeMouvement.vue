@@ -8,7 +8,7 @@ const mv = computed(() => gs.mouvement())
 </script>
 
 <template>
-  <p>Méthodes dans l’ordre ; chaque unité ne bouge qu’une fois. Une unité déplacée sur la carte est grisée ; « reste » pour celles qui ne bougent pas.<template v-if="PH.day >= 17 && !gs.sansDetachements"> Une unité qui quitte un hex à valeur de tenue en le laissant vide y laisse un <b>détachement</b> (15.1, glisser depuis la réserve de marqueurs).</template></p>
+  <p>Méthodes dans l’ordre ; chaque unité ne bouge qu’une fois. Une unité déplacée sur la carte est grisée ; « reste » pour celles qui ne bougent pas.<template v-if="PH.day >= 17 && !gs.sansDetachements"> Une unité qui quitte un hex à valeur de tenue en le laissant vide y laisse un <b>détachement</b> (15.1, à prendre dans la réserve de marqueurs).</template></p>
   <template v-for="m in mv.methodes" :key="m.k">
     <p v-if="m.note" class="sub">{{ m.note }}</p>
     <div v-else class="mm">

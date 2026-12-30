@@ -5,6 +5,7 @@ import { createApp, h, nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import { usePartie } from '../src/stores/partie.js'
 import AiPanel from '../src/components/AiPanel.vue'
+import { glisse, annulerChoix } from '../src/composables/glisser.js'
 
 let app, t, erreurs
 function monter(side, scen) {
@@ -72,6 +73,8 @@ describe('solo allié : panneau de l’IA allemande', () => {
     Object.assign(t.PH, { ph: 3, imp: t.impSide(1) === 'A' ? 1 : 2, gi: null, cb: { n: 35, mode: 'def', T: [], big: 0, match: 'une unité', R: [s.id], th: '0812' } })
     await nextTick()
     expect(principal().querySelector('.ur .nm').textContent).toContain(t.GS.short(s))
+    principal().querySelector('.ur img').click()
+    expect(glisse.depl).toMatchObject({ id: s.id, loc: 'res' }); annulerChoix()
   })
   it('applique les options cochées au test d’attaque', async () => {
     monter('A', '4'); const g = du('G').find(s => s.loc === 'map' && t.GS.nb(s.hex).some(h => du('A').some(a => a.loc === 'map' && a.hex === h)))
@@ -97,5 +100,14 @@ describe('solo allié : panneau de l’IA allemande', () => {
     const n = t.K.G.deck.pop(); t.PH.gi = { cmd: 35, sup: n, se: { k: 'ev', nm: 'Consolidation' }, i: 0, skip: {}, st: 'sup' }; await nextTick()
     await cliquer('Événement appliqué')
     expect(t.K.G.dis).toContain(n); expect(t.PH.gi.sup).toBeNull()
+  })
+})
+
+describe('pion hors carte du panneau', () => {
+  it('se choisit d’un clic, un second clic annule', async () => {
+    monter('A', '4'); const img = document.querySelector('#ai .pal img:not(.vide)')
+    img.click(); await nextTick()
+    expect(glisse.depl.loc).toBe('pool'); expect(img.classList).toContain('choisi')
+    img.click(); expect(glisse.depl).toBeNull()
   })
 })
