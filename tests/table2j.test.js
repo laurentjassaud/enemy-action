@@ -29,15 +29,25 @@ describe('mise en place à deux joueurs', () => {
 describe('séquence de jeu', () => {
   it('enchaîne les phases puis les impulsions du 16 (règle 4.11)', () => {
     const t = partie('2')
-    for (let i = 0; i < 4; i++) t.suivant()
+    const suite = []
+    for (let i = 0; i < 8; i++) { suite.push(t.PH.ph + t.joueurActif()); t.suivant() }
+    expect(suite).toEqual(['-1G', '-1A', '0G', '0A', '1G', '1A', '2G', '2A'])
     expect(t.PH.ph).toBe(3)
     expect([1, 2, 3, 4, 5].map(t.impSide)).toEqual(['G', 'G', 'G', 'A', 'G'])
     t.suivant(); expect(t.PH.imp).toBe(1); expect(t.K.side).toBe('G'); expect(t.K.hide).toBe(true)
   })
-  it('complète la main allemande à 7 cartes', () => {
-    const t = partie('1'); t.suivant(); t.suivant()
-    t.K.side = 'G'; const got = t.completerMain()
-    expect(got.length).toBe(7); expect(t.K.G.hand.length).toBe(7)
+  it('tire les deux mains au début de la préparation des cartes', () => {
+    const t = partie('1'); for (let i = 0; i < 3; i++) t.suivant()
+    expect(t.PH.ph).toBe(0); expect(t.K.G.hand.length + t.K.A.hand.length).toBe(0)
+    t.suivant()
+    expect(t.PH.ph).toBe(1); expect(t.K.G.hand.length).toBe(7); expect(t.K.A.hand.length).toBe(t.handLim('A', 16))
+    expect(t.K).toMatchObject({ side: 'G', hide: true })
+    t.suivant(); expect(t.PH.ph).toBe(1); expect(t.K).toMatchObject({ side: 'A', hide: true })
+  })
+  it('complète la main allemande après une carte jouée', () => {
+    const t = partie('1'); for (let i = 0; i < 4; i++) t.suivant()
+    t.K.hide = false; t.jouerCarte(t.K.G.hand[0], 0, 0)
+    expect(t.completerMain()).toHaveLength(1); expect(t.K.G.hand.length).toBe(7)
   })
   it('remet les jetons dans la tasse quand un jeton bleu sort', () => {
     const t = partie('1')

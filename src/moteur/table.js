@@ -165,9 +165,14 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     }
     D.played = []; return log.join(' · ')
   }
-  const completerMain = () => {
-    const s = K.side, P = K[s], lim = handLim(s, PH.day); const got = []
+  /** Tire des cartes jusqu'à la limite de main d'un camp ; renvoie les cartes tirées. */
+  const remplirMain = s => {
+    const P = K[s], lim = handLim(s, PH.day), got = []
     while (P.hand.length < lim && P.deck.length) { const n = P.deck.pop(); P.hand.push(n); got.push(n) }
+    return got
+  }
+  const completerMain = () => {
+    const s = K.side, P = K[s], got = remplirMain(s)
     const nf = s === 'G' && PH.day >= 20 ? got.filter(n => fuelOut(n, PH.day).length) : []
     ui.dlog = (got.length ? `${got.length} carte(s) tirée(s).` + (P.deck.length ? '' : ' La pioche est épuisée.') : 'Main déjà complète.')
       + (nf.length ? ` Pénurie de carburant (10.4) : carte(s) ${nf.join(', ')} — défaussez-la(les) sans repiocher, ou dépensez un dépôt / Fuel Priority.` : '')
@@ -225,6 +230,19 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     return i % 2 === 1 ? 'G' : 'A'
   }
   const note2 = m => { PH.log = m }
+  /** Phases que les deux joueurs jouent l'un après l'autre, l'Allemand d'abord : mise en place, réserves, cartes, ravitaillement. */
+  const phasePartagee = () => !SOLO && PH.ph < 3
+  /** Camp du joueur actif, ou null quand personne n'agit (fin de journée). */
+  const joueurActif = () => {
+    if (!PH.day || PH.end || PH.ph === 4) return null
+    if (PH.ph === 3) return impSide(PH.imp || 1)
+    return SOLO ? PR.side : PH.actif || 'G'
+  }
+  /** Donne la main à un camp ; ses cartes restent masquées le temps de passer l'écran. */
+  const donnerTour = s => {
+    PH.actif = s; K.side = s; K.hide = true; highlight(null)
+    ui.dlog = ''
+  }
   const startImp = () => {
     const s = impSide(PH.imp); debloquer(); K.side = s; K.hide = true; highlight(null)
     const sp = PH.day === 16 && PH.imp <= 3 ? ' Règle 4.11 : pas de mouvement (sauf Reinforce Battle), attaques et avances seulement, un corps différent à chaque impulsion ; l’Allié ne joue aucune carte.' : ''
@@ -246,7 +264,8 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     if (PH.ph === 1) {
       const first = !PH.prepDay || PH.prepDay < d; let msg = ''
       if (first && PH.prepDay) msg = dayPrep(K, d); else msg = `Allemand : ${K.G.deck.length + K.G.hand.length} cartes en pioche · Allié : ${K.A.deck.length + K.A.hand.length}`
-      PH.prepDay = d; note2(`Paquets du ${d} préparés selon la séquence de jeu. ${msg}. Tirez les mains initiales avec « Compléter sa main ».`); return
+      PH.prepDay = d; remplirMain('G'); remplirMain('A')
+      note2(`Paquets du ${d} préparés selon la séquence de jeu. ${msg}. Mains initiales tirées : ${K.G.hand.length} cartes allemandes, ${K.A.hand.length} alliées.`); return
     }
     if (PH.ph === 2) {
       if (d < 17) { note2('Pas de phase de ravitaillement le 16 décembre (17+) : toutes les unités sont ravitaillées.'); return }
@@ -262,6 +281,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   /** Bouton « Phase suivante » / « Impulsion suivante » / « Jour suivant ». */
   const suivant = () => {
     if (SOLO && (PH.ph === 3 || PH.pend)) { GS.next(); return }
+    if (phasePartagee() && joueurActif() === 'G') { donnerTour('A'); return }
     if (PH.ph === 3) {
       const g = K.G, a = K.A, fini = !g.deck.length && !g.hand.length && !a.deck.length && !a.hand.length
       if (fini && PH.imp) { PH.ph = 4; enterPhase(); return }
@@ -269,9 +289,9 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     }
     if (PH.ph === 4) {
       if (PH.over) { PH.end = true; note2(`${PH.over} · partie terminée avec ${PH.vp} PV allemands.`); return }
-      PH.day++; PH.ph = 0; PH.imp = 0; PH.interd = false; if (SOLO) GS.newDay(); enterPhase(); return
+      PH.day++; PH.ph = 0; PH.imp = 0; PH.interd = false; if (SOLO) GS.newDay(); else donnerTour('G'); enterPhase(); return
     }
-    PH.ph++; enterPhase()
+    PH.ph++; if (!SOLO) donnerTour(PH.ph === 3 ? impSide(1) : 'G'); enterPhase()
   }
   const interdiction = () => {
     PH.interd = true; const P = K.G, lost = pickRand(P.hand, 2); for (const n of lost) (CARD[n].prim ? P.disP : P.disS).push(n)
@@ -288,7 +308,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
   // ---------- nouvelle partie : mise en place du scénario ----------
   const newGame = () => {
     remplacer(S, init()); undo.length = 0; remplacer(K, initCards())
-    remplacer(PH, { day: SCN.start, ph: -1, imp: 0, end: false, log: '', vp: SCN.vp0, okw: null, interd: false, prepDay: null, over: null })
+    remplacer(PH, { day: SCN.start, ph: -1, imp: 0, end: false, log: '', vp: SCN.vp0, okw: null, interd: false, prepDay: null, over: null, actif: 'G' })
     if (SOLO) GS.setup()
     else if (SC === '5') {                                    // 15.5 : début après la phase de ravitaillement du 22
       const A = K.A; A.avail.splice(A.avail.indexOf(13), 1)
@@ -299,9 +319,9 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
       PH.log = `Mise en place de Crisis at the Meuse : l’Allié a joué Airpower (interdiction) ; mains tirées, cartes allemandes ${lost.join(' et ')} défaussées. L’Allié joue la première impulsion.`
     } else {
       dayPrep(K, SCN.start); PH.prepDay = SCN.start
-      PH.log = `Mise en place de ${SCN.name} terminée. « Phase suivante » ouvre la phase des réserves du ${SCN.start} décembre.`
+      PH.log = `Mise en place de ${SCN.name} (${SCN.start} décembre). L’Allemand vérifie sa mise en place, puis l’Allié ; la phase des réserves commence ensuite.`
     }
-    K.side = PR.side; K.hide = false; viderTasse(); ui.dlog = ''; highlight(null)
+    K.side = SOLO ? PR.side : joueurActif(); K.hide = false; viderTasse(); ui.dlog = ''; highlight(null)
   }
 
   /** Une partie sauvegardée existe-t-elle pour ce mode, ce camp et ce scénario ? */
@@ -309,7 +329,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     try {
       const p = JSON.parse(stockage?.getItem(prefixe(m, sd) + k + '-phase'))
       return !!(p && (m === 'solo' ? (p.alog && p.alog.length > (k === '5' ? 1 : 0)) || p.ph >= 0 && k !== '5'
-        : (p.ph >= 0 && !(k === '5' && p.ph === 3 && !p.imp) || p.day > DATA.scen[k].start || p.imp)))
+        : (p.actif === 'A' || p.ph >= 0 && !(k === '5' && p.ph === 3 && !p.imp) || p.day > DATA.scen[k].start || p.imp)))
     } catch { return false }
   }
   const phaseSauvee = (k, m, sd) => { try { return JSON.parse(stockage?.getItem(prefixe(m, sd) + k + '-phase')) } catch { return null } }
@@ -324,7 +344,7 @@ export function creerTable(PR, stockage = globalThis.localStorage ?? null) {
     viderTasse, caseJeton, piocherJeton, finCombat, remplirTasse,
     handLim, shuffle, pickRand, fuelOut, initCards, dayPrep, completerMain, changerCamp, defausserDeMain,
     actOf, matches, highlight, jouerCarte, defausserJouee,
-    impSide, note2, startImp, verdict, enterPhase, suivant, interdiction, changerPV, libererOKW, newGame,
+    impSide, joueurActif, phasePartagee, note2, startImp, verdict, enterPhase, suivant, interdiction, changerPV, libererOKW, newGame,
     partieEnCours, phaseSauvee, effacerSauvegarde, sauver,
     /** Lien vers la caméra, posé par le store : centrer la vue sur un pion. */
     centrerSur: () => {},

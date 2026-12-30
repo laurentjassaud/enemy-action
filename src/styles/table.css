@@ -24,16 +24,19 @@ button.warn{background:#6b1222;border-color:#8c2033}
 button:disabled{opacity:.45;cursor:default}
 #info{position:fixed;right:12px;top:12px;background:var(--bar);border-radius:6px;padding:7px 11px;font-size:13px;z-index:5;min-width:170px}
 #info b{color:#f3d9a2}
-#tip{position:fixed;pointer-events:none;background:rgba(23,29,36,.97);color:#e6e2d8;border:1px solid #2a333d;padding:8px 10px;border-radius:8px;font:12.5px/1.3 "Instrument Sans",system-ui,sans-serif;display:none;z-index:7;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:440px}
-#tip h4{margin:0 0 6px;font:700 13px "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#d1a356}
-#tip .us{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 10px}
-#tip .u{display:flex;align-items:center;gap:7px}
-#tip .u img{width:46px;height:46px;flex:none;filter:drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
-#tip .u.mk img{width:34px;height:34px;margin:0 6px}
-#tip .u.mv img{filter:grayscale(1) brightness(.8)}
-#tip .u span{font-size:12px;line-height:1.25}
-#tip .u em{display:block;color:#8f978f;font-style:normal;font-size:11px}
-body.maponly #tip{display:none!important}
+.tip{position:fixed;pointer-events:none;background:rgba(23,29,36,.97);color:#e6e2d8;border:1px solid #2a333d;padding:8px 10px;border-radius:8px;font:12.5px/1.3 "Instrument Sans",system-ui,sans-serif;z-index:7;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:440px}
+.tip.haute{z-index:23;width:max-content;max-width:min(560px,calc(100vw - 16px))}.tip .aide{margin:6px 0 0;color:#8f978f;font-size:11px}
+.tip h4{margin:0 0 6px;font:700 13px "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#d1a356}
+.tip .us{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 10px}
+.tip h5{margin:10px 0 6px;padding-top:7px;border-top:1px solid #2a333d;font:600 12.5px "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#b4bcc2}.tip h5.A{color:#9fb78a}
+.tip.haute .us{display:flex;flex-wrap:wrap}.tip.haute .u{width:170px}
+.tip .u{display:flex;align-items:center;gap:7px}
+.tip .u img{width:46px;height:46px;flex:none;filter:drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
+.tip .u.mk img{width:34px;height:34px;margin:0 6px}
+.tip .u.mv img{filter:grayscale(1) brightness(.8)}
+.tip .u span{font-size:12px;line-height:1.25}
+.tip .u em{display:block;color:#8f978f;font-style:normal;font-size:11px}
+body.maponly .tip{display:none!important}
 #modal{position:fixed;left:50%;top:90px;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));background:#f4f1e6;color:#1d2226;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.55);z-index:20;display:none}
 #modal.open{display:block}
 #mhead{display:flex;align-items:center;gap:10px;background:var(--bar);color:var(--ink);padding:9px 12px;border-radius:8px 8px 0 0;cursor:move;touch-action:none}
@@ -95,6 +98,8 @@ body.maponly #tip{display:none!important}
 
 #bar{max-width:min(640px,calc(100vw - 24px))}
 #phase{margin:2px 0 2px!important;color:#f3d9a2!important;font:700 14px "Saira Condensed","Arial Narrow",sans-serif!important;letter-spacing:.06em;text-transform:uppercase}
+#phase .actif{display:inline-block;margin-right:8px;padding:1px 9px;border-radius:10px;color:#14181d;background:#aab4bb}#phase .actif.A{background:#9cc070}
+#dock .tab:disabled{opacity:.45;cursor:default}
 #phdesc{margin:0 0 8px!important}
 button.go{background:#d1a356;color:#1a1408;border-color:#d1a356}button.go:hover{background:#e0b46a}
 #cal{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:min(980px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow:auto;background:#171d24;color:#e6e2d8;border:1px solid #2a333d;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.55);z-index:21;display:none;font:14px/1.4 "Instrument Sans",system-ui,sans-serif}

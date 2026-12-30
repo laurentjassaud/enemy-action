@@ -1,5 +1,5 @@
 <script setup>
-// Barre de phase : jour, phase, impulsion, points de victoire et commandes de la table.
+// Barre de phase : joueur actif, jour, phase, impulsion, points de victoire et commandes de la table.
 import { ref } from 'vue'
 import { usePartie } from '../stores/partie.js'
 import { useCamera } from '../stores/camera.js'
@@ -17,7 +17,7 @@ const basculerIA = () => { p.ui.iaReduite = !p.ui.iaReduite }
 <template>
   <div id="bar">
     <h1 id="btitle">{{ p.titre }}</h1>
-    <p id="phase">{{ p.textePhase }}</p>
+    <p id="phase"><span v-if="p.actif" class="actif" :class="p.actif.camp" title="Joueur actif">{{ p.actif.nom }}{{ p.actif.ia ? ' (IA)' : '' }}</span>{{ p.textePhase }}</p>
     <p id="phdesc">{{ p.descIA ?? p.PH.log }}</p>
     <div class="row">
       <button id="next" class="go" :disabled="p.PH.end" @click="t.suivant()">{{ p.texteSuivant }}</button>

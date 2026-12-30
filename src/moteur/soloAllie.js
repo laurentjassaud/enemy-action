@@ -219,7 +219,8 @@ const enter=()=>{const d=PH.day,c=DATA.cal[d];
     const meuse=!PH.okw&&S.some(s=>s.loc==='okw');
     note2(`Phase des réserves : ${n} renfort(s) allié(s) du ${d} passent dans la case des réserves ; les renforts allemands restent sur le calendrier jusqu’à la carte Army Group B (8.2).`+(late?` ${late} réserve(s) alliée(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(meuse?' Si une unité allemande est adjacente à la Meuse ou au-delà, libérez la réserve OKW (9.8, bouton du calendrier).':''));return true}
   if(PH.ph===1){let msg='';if(!PH.prepDay||PH.prepDay<d)msg=prep(K,d);else msg=`Allié : ${K.A.deck.length} cartes · Allemand : ${K.G.deck.length}`;
-    PH.prepDay=d;renderCards();renderPlayed();note2(`Paquets du ${d} préparés. ${msg}. Tirez votre main initiale avec « Compléter sa main » (${lim()} cartes).`);return true}
+    PH.prepDay=d;const P=K.A;while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();renderPlayed();
+    note2(`Paquets du ${d} préparés. ${msg}. Main initiale tirée (${P.hand.length} cartes).`);return true}
   if(PH.ph===2){const P=K.A;if(!P.hand.length&&P.deck.length){while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();log(`Main initiale tirée (${P.hand.length} cartes).`)}
     note2(`Phase de ravitaillement (13.0) :${d>=18&&!noDet?' générez les détachements allemands (15.5),':''} vérifiez le ravitaillement ${d>=19?'des deux camps':'des unités alliées et des barrages'} et placez les marqueurs (panneau IA, réserve de marqueurs). Interdiction aérienne : vous pouvez jouer un événement Airpower de votre main (5.1).`);return true}
   if(PH.ph===3){PH.imp=1;startImp();return true}

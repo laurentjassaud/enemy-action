@@ -26,6 +26,7 @@ src/
   components/
     MapBoard.vue          carte : déplacement, zoom, pions glissables, cartes jouées, dépôt dans les zones
     MenuPion.vue          clic droit sur une unité tout juste déployée : la replacer dans la réserve
+    BulleUnites.vue       bulle listant des unités (hex survolé, jour du calendrier survolé)
     HexTooltip.vue        bulle d'aide de l'hex survolé
     PhaseBar.vue          jour, phase, impulsion, PV, commandes
     CardDock.vue          pioche, main, défausses, glisser vers la défausse, double-clic pour jouer

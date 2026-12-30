@@ -1,9 +1,10 @@
 <script setup>
 // Calendrier : piste des jours et des PV, réserves des deux camps, OKW, von der Heydte, éliminées, sorties.
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { usePartie } from '../stores/partie.js'
 import { useFenetreMobile } from '../composables/fenetre.js'
 import { choisirPion, annulerChoix, glisse } from '../composables/glisser.js'
+import BulleUnites from './BulleUnites.vue'
 import JourCalendrier from './JourCalendrier.vue'
 
 const p = usePartie(), t = p.t
@@ -29,15 +30,19 @@ const resumeJour = computed(() => {
 /** Pions et marqueur du jour posés sur l'image de la piste. */
 const surPiste = computed(() => {
   const k = largeur.value / t.DATA.track.w, out = [], grp = {}
-  const put = (src, x, y, sz, alt, cle) => out.push({ cle, src, alt, style: { left: (x - sz / 2) * k + 'px', top: (y - sz / 2) * k + 'px', width: sz * k + 'px', height: sz * k + 'px' } })
+  const put = (src, x, y, sz, alt, cle, j) => out.push({ cle, j, src, alt, style: { left: (x - sz / 2) * k + 'px', top: (y - sz / 2) * k + 'px', width: sz * k + 'px', height: sz * k + 'px' } })
   for (const s of p.S.filter(s => s.loc === 'cal')) {
     const b = t.byId[s.id], bx = t.DATA.cal[s.day].box, pos = b.cal && b.day === s.day ? b.cal : [bx[0], bx[1]], key = pos.join(',')
-    grp[key] = (grp[key] || 0) + 1; put(t.IMGS[b.img], pos[0] + (grp[key] - 1) * 5, pos[1] - (grp[key] - 1) * 5, 80, b.name, s.id)
+    grp[key] = (grp[key] || 0) + 1; put(t.IMGS[b.img], pos[0] + (grp[key] - 1) * 5, pos[1] - (grp[key] - 1) * 5, 80, b.name, s.id, s.day)
   }
   const d = jour.value, c = cal.value
   if (c.box) { const tm = c.tm || [d === 16 ? 110 : c.box[0] - 50, c.box[1] + (d === 16 ? 2 : -10)]; put(t.IMGS[t.DATA.track.turn], tm[0], tm[1], 70, 'Marqueur du jour', 'jour') }
   return out
 })
+/** Jour survolé sur la piste : la bulle montre tous ses renforts, même ceux cachés dans les piles. */
+const survol = reactive({ jour: null, x: 0, y: 0 })
+const survoler = (e, u) => Object.assign(survol, { jour: u.j ?? null, x: e.clientX, y: e.clientY })
+const attendues = computed(() => survol.jour == null ? [] : p.S.filter(s => s.loc === 'cal' && s.day === survol.jour))
 const regle = (a, b) => t.SOLO ? b : a
 const ZONES = computed(() => [
   { z: 'res', camp: 'G', titre: `Réserve allemande · cliquez une unité, puis un hex de la carte (${regle('11.1', '7.1 · 9.1')})`, lbl: 'réserve', depot: true, choisir: true, vide: 'Aucune unité allemande en réserve.' },
@@ -65,7 +70,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', echap); ro?.disconnect() 
     <div id="calh" ref="tete"><h2 id="calt">Calendrier · décembre 1944</h2><button id="calx" aria-label="Fermer" @click="p.ui.calOuvert = false">×</button></div>
     <div id="calb2">
       <div id="track" ref="piste"><img class="bd" id="trkimg" :src="p.images.piste" alt="Calendrier et piste des PV allemands" draggable="false" @load="mesurer">
-        <img v-for="u in surPiste" :key="u.cle" class="u" :src="u.src" :alt="u.alt" :style="u.style">
+        <img v-for="u in surPiste" :key="u.cle" class="u" :src="u.src" :alt="u.alt" :style="u.style" draggable="false" @pointerenter="survoler($event, u)" @pointermove="survoler($event, u)" @pointerleave="survol.jour = null">
       </div>
       <h3>Le jour en cours</h3><JourCalendrier v-if="resumeJour" id="calday" :resume="resumeJour" />
       <template v-for="Z in ZONES" :key="Z.z + (Z.camp || '')">
@@ -85,4 +90,5 @@ onBeforeUnmount(() => { removeEventListener('keydown', echap); ro?.disconnect() 
       </template>
     </div>
   </div>
+  <BulleUnites v-if="p.ui.calOuvert && !glisse.depl" class="haute" par-camp :titre="`${survol.jour} décembre · ${attendues.length} renfort${attendues.length > 1 ? 's' : ''}`" :unites="attendues" :x="survol.x" :y="survol.y" />
 </template>

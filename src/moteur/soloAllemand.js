@@ -129,7 +129,8 @@ const enter=()=>{const d=PH.day,c=DATA.cal[d];
     const late=d>=18?S.filter(s=>s.loc==='res'&&s.day&&s.day<=d-2&&isG(s)).length:0;
     note2(`${n} renfort(s) du ${d} passent dans les cases de réserve.`+(late?` ${late} réserve(s) allemande(s) retardée(s) peuvent être déployées sans carte (7.3).`:'')+(PH.okw===d?' La réserve OKW arrive aujourd’hui (7.4).':''));return true}
   if(PH.ph===1){let msg='';if(!PH.prepDay||PH.prepDay<d)msg=prep(K,d);else msg=`Allemand : ${K.G.deck.length+K.G.hand.length} cartes · commandement allié : ${K.A.deck.length} · cartes Action : ${K.X.deck.length}`;
-    PH.prepDay=d;renderCards();renderPlayed();note2(`Paquets du ${d} préparés. ${msg}. Tirez votre main initiale avec « Compléter sa main » (${lim()} cartes).`);return true}
+    PH.prepDay=d;const P=K.G;while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();renderPlayed();
+    note2(`Paquets du ${d} préparés. ${msg}. Main initiale tirée (${P.hand.length} cartes).`);return true}
   if(PH.ph===2||PH.ph===3){const P=K.G;if(!P.hand.length&&P.deck.length&&!(SC==='5'&&d===22)){while(P.hand.length<lim()&&P.deck.length)P.hand.push(P.deck.pop());renderCards();log(`Main initiale tirée (${P.hand.length} cartes).`)}}
   if(PH.ph===3&&d>=21&&PH.intChk!==d){interdiction();if(PH.pend){PH.ph=2;note2(`Interdiction aérienne alliée (carte ${PH.int.n}) : défaussez une carte de valeur ${maxCV()} dans le panneau IA, puis passez à la phase de commandement.`);return true}}
   if(PH.ph===2){if(d<17){note2('Pas de phase de ravitaillement le 16 décembre : toutes les unités sont ravitaillées.');return true}

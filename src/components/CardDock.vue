@@ -60,11 +60,11 @@ function carteHaut(e) {
       <span class="count" id="cdeck">{{ P.deck.length }} carte(s)</span></div></div>
     <div class="handz">
       <div class="tabs">
-        <button v-for="[s, nom, c] in camps" :key="s" class="tab" :class="{ on: p.K.side === s }" :data-s="s" @click="t.changerCamp(s)">
+        <button v-for="[s, nom, c] in camps" :key="s" class="tab" :class="{ on: p.K.side === s }" :data-s="s" :disabled="!p.mainActive" @click="t.changerCamp(s)">
           <span class="dot" :style="{ background: c }"></span>{{ nom }}{{ !t.SOLO && p.t.PR.side === s && !p.ui.couverture ? ' · vous' : '' }}</button>
-        <button class="btn primary" id="fill" :disabled="!P.deck.length || P.hand.length >= p.limiteMain" @click="completer">Compléter sa main</button>
-        <button class="btn" id="hide" @click="basculerMain">{{ p.K.hide ? 'Montrer la main' : 'Masquer la main' }}</button>
-        <button class="btn" id="dmin" @click="p.K.min = !p.K.min">{{ p.K.min ? 'Agrandir' : 'Réduire' }}</button>
+        <button class="btn primary" id="fill" :disabled="!p.mainActive || !P.deck.length || P.hand.length >= p.limiteMain" @click="completer">Compléter sa main</button>
+        <button class="btn" id="hide" :disabled="!p.mainActive" @click="basculerMain">{{ p.K.hide ? 'Montrer la main' : 'Masquer la main' }}</button>
+        <button class="btn" id="dmin" :disabled="!p.mainActive" @click="p.K.min = !p.K.min">{{ p.K.min ? 'Agrandir' : 'Réduire' }}</button>
         <span class="meta" id="hmeta">{{ meta }}</span>
       </div>
       <div class="hand-row" id="hand" ref="mainEl" @pointermove="carteBouge" @pointerup="carteHaut" @pointercancel="carteHaut">
@@ -72,7 +72,7 @@ function carteHaut(e) {
              :style="p.K.hide ? dos : faceDe(n)" :title="`Carte ${n}`" @pointerdown="carteBas($event, n)" @pointerenter="!glisseCarte && apercu(n)" @pointerleave="finApercu">
           <b v-if="sansCarburant(n)">Sans carburant</b>
         </div>
-        <span v-if="!P.hand.length" class="hand-empty">Main vide · « Compléter sa main » tire jusqu’à {{ p.limiteMain }} cartes.</span>
+        <span v-if="!P.hand.length" class="hand-empty">{{ p.mainActive ? `Main vide · « Compléter sa main » tire jusqu’à ${p.limiteMain} cartes.` : 'Main vide · elle se tire automatiquement au début de la préparation des cartes.' }}</span>
       </div>
       <div id="dlog">{{ p.ui.dlog }}</div>
     </div>
